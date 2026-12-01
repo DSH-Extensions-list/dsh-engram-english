@@ -1,7 +1,11 @@
 {
   "formatVersion": 1,
-  "default": "ru",
+  "default": "en",
   "bindings": [
+    {
+      "language": "en",
+      "model": "onnx-community/granite-embedding-small-english-r2-ONNX"
+    },
     {
       "language": "zh",
       "model": "Xenova/bge-small-zh-v1.5"

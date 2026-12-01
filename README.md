@@ -1,12 +1,12 @@
 <div align="center">
 
-<img src="docs/screenshots/hero.jpg" width="100%" alt="dsh-engram · Memory Palace — DeepSeek Harness 跨Session长期Memory插件（Location当索引 · Pin路线定顺序 · 骨架长期复用 · 标Memory独一none二）">
+<img src="docs/screenshots/hero.jpg" width="100%" alt="dsh-engram · Memory Palace — a cross-session long-term memory plugin for DeepSeek Harness">
 
 # dsh-engram · Memory Palace
 
 <p align="center"><b>Local-first long-term memory for your coding agent.</b><br>
-纯本地 SQLite 的跨Session长期Memory：<b>零外部服务 · 零 API Key · 零 Docker</b>，一条命令装完即用。<br>
-23窄ParametersTools · 混合Retrieval（FTS5 + 本地向量 RRF）· 证据门 · 全链路审计 · SM-2 SpacerDuplicatereview · Panel中英俄文。</p>
+Cross-session long-term memory on plain local SQLite: <b>no external service, no API key, no Docker</b> — one command and it works.<br>
+23 narrow-parameter tools · hybrid retrieval (FTS5 + local vectors, RRF) · an evidence gate · full provenance audit · SM-2 spaced-repetition review · a zh / en / ru panel.</p>
 
 <p align="center">
   <a href="https://github.com/kenz1117/dsh-engram/blob/main/LICENSE"><img alt="GitHub license" src="https://img.shields.io/github/license/kenz1117/dsh-engram"></a>
@@ -19,339 +19,321 @@
   <a href="https://awesome-dsh-plugin.com"><img alt="Awesome DSH Plugin" src="https://awesome-dsh-plugin.com/badge.svg"></a>
 </p>
 
-Chinese | [English](README.en.md)
+[中文](README.md) | English
 
 </div>
 
 <details>
-<summary><b>目录</b></summary>
+<summary><b>Contents</b></summary>
 
-- [快速On始](#快速On始)
-- [为什么yes它](#为什么yes它)
-- [Memory怎么流动](#Memory怎么流动)
-- [界面速览](#界面速览)
-- [宫殿结构：目录即Room，路径即路线](#宫殿结构目录即Room路径即路线)
-- [特性](#特性)
-- [Tools（23，窄Parameters）](#Tools23-个窄Parameters)
-- [配置](#配置)
-- [工作原理](#工作原理)
-- [Web 管理Panel](#web-管理Panel)
-- [On发](#On发)
+- [Quick Start](#quick-start)
+- [Why this one](#why-this-one)
+- [How a memory flows](#how-a-memory-flows)
+- [Screenshots](#screenshots)
+- [Palace Structure: the Directory Is the Room, the Path Is the Route](#palace-structure-the-directory-is-the-room-the-path-is-the-route)
+- [Features](#features)
+- [Tools (22, narrow parameters)](#tools-22-narrow-parameters)
+- [Configuration](#configuration)
+- [How It Works](#how-it-works)
+- [Web Management Panel](#web-management-panel)
+- [Development](#development)
 - [Model Experience](#model-experience)
 - [Known Limitations and Deferred Work](#known-limitations-and-deferred-work)
-- [路线图](#路线图)
-- [致谢](#致谢)
-- [License](#License)
+- [Roadmap](#roadmap)
+- [Acknowledgements](#acknowledgements)
+- [License](#license)
 
 </details>
 
 ---
 
-## 快速On始
+## Quick Start
 
 ```sh
 dsh plugin --profile web add @kenz1117/dsh-engram
 ```
 
-Install后none需配置即可使用（默认分Store与ModelCacheIn `~/.dsh/engram`，Image注入Turn on，Automatic摄取Close）。
+Zero configuration after install (stores and model cache default to `~/.dsh/engram`; profile injection on, automatic capture off).
 
-**让 agent 自己装**——把下面这段话贴给任意 agent：
+**Let your agent install it** — paste this into any agent:
 
 ```text
-请Run这条命令Install dsh-engram（DeepSeek Harness 的跨Session长期Memory插件）：
+Run this command to install dsh-engram, a cross-session long-term memory plugin for DeepSeek Harness:
   dsh plugin --profile web add @kenz1117/dsh-engram
-装完后Confirm插件中心出现「Memory Palace」侧栏入口，并在新Session里用 engram_stats
-Confirm已注册 23 engram_* Tools。
+Then confirm the "Memory Palace" entry appears in the plugin center sidebar, and open a new session to
+run engram_stats and confirm 22 engram_* tools are registered.
 ```
 
-## 升级
+## Why this one
 
-- **用哪个入口装，就用哪个入口升**：市场里装的就一直在市场里Update；命令行 `dsh plugin add` 装的就Continue用命令行。两边混用会碰到市场的跨Source保护——它提示「先Uninstall，再从市场Install」时照做即可，这yes防止把不同Source的同名插件互相覆盖的Design，memories据在Data目录里，不受Uninstall影响。
-- **Install或Update时若出现「允许构建脚本并Try again」**：pnpm 默认拦截依赖的构建脚本，本插件依赖树里唯一带构建脚本的yes嵌入引擎的原生件（onnxruntime-node）——它只downloads可选的 CUDA 加速件，插件实际使用的 CPU/DirectML 二进制随包分发。**点了能过；不点通常也不影响使用**。
-- **ModelCache跨升级持久**（`<dbDir>/models`），升级不DuplicatedownloadsModel；0.13.6 起Data目录默认Follow `$DSH_HOME`，换盘搬家不再把Store留在旧盘。
-- **弱网Install不Failed**（0.13.9 起）：本地嵌入引擎（transformers.js + onnxruntime 原生件，解包约 300MB）yes optionalDependencies——network停摆时Install会Skipped它并照常completed，插件的Memorywritten to、keywordRetrieval与Panel**All可用**；只yessemanticRetrieval暂缺，Panel「System · Runtime」会DisplayModel列表为empty。network稳scheduledUpdate/重装插件即可补上，存量Memory跑一writes `pnpm backfill` 补算向量。
-- 升级后OpenPanel「System · Runtime」即可核对插件/Panel versionyesno一致（mixed会挂重启横幅）。
+Plenty of memory plugins exist, but most want you to stand up infrastructure first. Three mainstream shapes, side by side (compared against each project's public README and npm dependency declarations):
 
-## 为什么yes它
-
-Memory插件不Less，但More数要your先准备一整套Base设施。这里yes三条主流路线与本插件的对照（对照对象为各Projects公On README 与 npm 依赖声明）：
-
-| | **dsh-engram** | 服务端型（Postgres/pgvector/Milvus/Python 服务） | Document型（纯 Markdown Memory） |
+| | **dsh-engram** | Server-based (Postgres/pgvector/Milvus/Python service) | File-based (plain Markdown memory) |
 |---|---|---|---|
-| Install成本 | 一条 npm 命令，**装完即用** | Docker + DataStore + 向量Store + 迁移 | 一条 npm 命令 |
-| 外部依赖 | **none**：嵌入Model离线Reasoning，FailedAutomaticdemote纯keyword并显式标Memory | 必装，通常还要 LLM API Key | none |
-| agent Tools面 | **23窄ParametersTools**，覆盖Save/Retrieval/事实链/Timeline/审计/Export/蒸馏/Beliefs/review全生命Wk期 | 常见 1–3（只给Retrieval） | 常见 0–1 |
-| 证据门 | **有**：`engram_assess` 由代码强制「声称充足 + 本批writes有效证据 + nextStrategy=answer」三者齐备才判充足 | 一般none | 一般none |
-| 审计 | SourceSession/轮writes/seq 三级溯源 + 取代链 + Conflicts边 + op_log 全量流水 | 通常只有Daily志 | none |
-| review | **SM-2 SpacerDuplicate**：只给坐标与门牌线索，不给Body，先回忆后揭示 | none | none |
-| 注入防护 | protocolTags防提示注入 + 入Store脱敏 + Recall占位防自强化回声 | none | none |
-| 可携带 | Markdown / JSON Export + Obsidian/Logseq 友好镜像 | 看实现 | 本来就yesDocument |
-| Language | zh / en / ru | 看实现 | 一般单语 |
+| Setup cost | One npm command, **works immediately** | Docker + database + vector store + migrations | One npm command |
+| External dependencies | **None**: embeddings run offline and degrade to keyword-only with an explicit marker | Required, usually plus an LLM API key | None |
+| Agent-facing tools | **23 narrow-parameter tools** across the whole lifecycle — save, search, fact chains, timelines, audit, export, distill, beliefs, review | Usually 1–3 (search only) | Usually 0–1 |
+| Evidence gate | **Yes**: `engram_assess` is enforced in code — "claims sufficient" + at least one valid ref from this batch + `nextStrategy=answer` | Generally none | Generally none |
+| Audit | Session/turn/seq provenance, supersede chains, contradiction edges, full `op_log` | Usually logs only | None |
+| Review | **SM-2 spaced repetition**: coordinates and placard cues only, never the body — recall first, reveal later | None | None |
+| Injection safety | Protocol tags block prompt injection, redaction on write, capture placeholders break self-reinforcement loops | None | None |
+| Portability | Markdown / JSON export + Obsidian/Logseq-friendly mirror | Varies | It is already files |
+| UI languages | zh / en / ru | Varies | Usually one |
 
-一句话：**我们把「Memory」做成一个装完就能用的本地Store，而不yes一个需要your运维的服务。**
+In one line: **we make memory a local library you install once, not a service you operate.**
 
-## Memory怎么流动
+## How a memory flows
 
 ```
-  SessionDaily志 --+
-            +--> 摄取 / Save --> written to四态: accept · merge · defer · drop
-  agent Calls+
+  session log --+
+               +--> capture / save --> four dispositions: accept · merge · defer · drop
+  agent call+
                                             |
-                                            SQLite 双Store: user.db（跟 experts走）+ project-<hash>.db（跟Repository走）
+                                            SQLite three stores: user.db (follows you) + project-<hash>.db (follows the repo) + shared.db (lending shelf)
                                             |
       +----------------------+----------------------+----------------------+
       v                          v                        v
-      FTS5 keyword道              本地向量道 (RRF)         Off系边一跳扩展
+      FTS5 keyword lane          local vector lane (RRF)  one-hop relation edges
       +----------------------+----------------------+----------------------+
                                             v
-                                            engram_search --> 命中行带 id= / ref= 与批writes id
+                                            engram_search --> hits carry id= / ref= and a batch id
                                             v
-                                            engram_assess（证据门）: 不足以回答就ContinueRetrieval
+                                            engram_assess (evidence gate): not enough -> keep searching
                                             v
-                                            每轮注入Image <-- Beliefs · 事实链 · Entities <-- 蒸馏 · 巩固 · 衰减 · SM-2
+                                            profile injection <-- beliefs · facts · entities <-- distill · decay · SM-2
 ```
 
-## 界面速览
+## Screenshots
 
-**Today**——Memory Palace的Dashboards：速览 KPI、6 months活动热力、Tour proposal、Room directory。
+**Today** — the palace dashboard: KPI hero, activity heatmap, tour proposal, room directory.
 
-<p align="center"><img src="docs/screenshots/today.png" width="820" alt="Today视图：速览 KPI、活动热力图、Room directory"></p>
+<p align="center"><img src="docs/screenshots/today.png" width="820" alt="Today view: KPI hero, activity heatmap, room directory"></p>
 
-**满宽Refurb suggestions**——每条建议完整展示决策理由与Memory原文，就地阅读、就地Run（demote / 蒸馏merge），不再挤在小卡里靠弹窗补全。
+**Full-width refurb list** — every suggestion shows its full reasoning and the complete memory text, read and act in place (demote / distill-merge), no popup detours.
 
-<p align="center"><img src="docs/screenshots/refurb-fullwidth.png" width="820" alt="Refurb suggestions：满宽铺On，理由与原文完整展示，就地Run"></p>
+<p align="center"><img src="docs/screenshots/refurb-fullwidth.png" width="820" alt="Refurb list: full-width, complete texts, in-place actions"></p>
 
-**陈展**——全量memory base：Room / Status / content过滤，行内Placard展On与取代链edit。
+**Library** — the full memory store with filters, sorting and inline placard expansion.
 
-<p align="center"><img src="docs/screenshots/library.png" width="820" alt="陈展视图：过滤、Sort与行内Details"></p>
+<p align="center"><img src="docs/screenshots/library.png" width="820" alt="Library view: filters, sorting, inline details"></p>
 
+## Palace Structure: the Directory Is the Room, the Path Is the Route
 
-## 宫殿结构：目录即Room，路径即路线
+A cross-session long-term memory plugin for DeepSeek Harness — it puts the memory palace's <b>information architecture</b> (not its neuroscience metaphor) into the agent: <b>location as index</b> (every memory pinned to a <code>room#slot</code> coordinate), <b>fixed route as order</b> (the tour route is append-only), <b>skeleton reused long-term</b> (a topic always lands in the same room and index), and <b>every marker unique</b> (placard rule: unique · distinctive · dated). Paired with spaced-repetition retrieval practice (cues only, never the body) and a knowledge flywheel (capture → reinforce → distill → decay).
 
-DeepSeek Harness 跨Session长期Memory插件 —— 把Memory Palace的**信息架构**（而不yes它的神经科学隐喻）真正落进 agent：**Location当索引**（每条Memory钉In “Room#桩位」坐标上）、**Pin路线定顺序**（巡游路线只增不改）、**骨架长期复用**（同主题永远同房同序）、**标Memory独一none二**（门牌纪律：唯一 · 差异化 · 带Date）。配套SpacerDuplicate的Retrieval练习（只给线索、不给Body）与知识飞轮（摄取 → 强化 → 蒸馏 → 衰减）。
-
-Memory Palace真正管用的yes它的**信息架构**，不yes那套生物学机制——前者机器完全能用，后者 AI 既没有也不需要。拆On看只有四件事：
+What actually works in a memory palace is its **information architecture**, not the biology — machines can use the former, while an AI has neither the latter nor any need for it. Stripped down, there are only four things:
 
 ```
-主厅 · 常驻核心Memory   Less而稳，每writes都在场            每轮注入的Image（条数 + token Budget双限）
+Grand hall · core memory   few and stable, always present      the profile injected every turn (entry cap + token budget)
   │
-走廊 · 路由索引       先决定进哪个Room，别一上来全StoreRetrieval   Room directory + engram_search room=
+Corridor · route index     pick the room first, never scan the whole store   room directory + engram_search room=
   │
-  ├─ Fact Hall   fact        用户说过的事实
-  ├─ Preference Pavilion   preference  偏好与口味
-  ├─ Decision Chamber   decision    决策与约定
-  ├─ Episode Gallery   episode     经历与Timeline
-  └─ Skill Workshop   skill       方法与技法                 每房容量 9，满员On「房名-2」
+  ├─ Fact Hall              fact        what the user said
+  ├─ Preference Pavilion    preference  tastes and preferences
+  ├─ Decision Chamber       decision    decisions and agreements
+  ├─ Episode Gallery        episode     experiences and timeline
+  └─ Skill Workshop         skill       methods and techniques        capacity 9 per room, overflow opens "<name>-2"
   │
-门牌 · Placard纪律       唯一 · 差异化 · 带Date         written to即评分，低分进Refurb suggestions
+Placard · marker rule      unique · distinctive · dated      scored on write; low scores enter the refurb list
 ```
 
-| 宫殿原则 | 在插件里yes什么 | 代码 |
+| Palace principle | What it is in the plugin | Code |
 |---|---|---|
-| Location当索引 | written to即slot assigned `Room#桩位`；Room容量 9（7±2），满员room opened，桩位只增不回收 | [src/palace/slots.ts](src/palace/slots.ts) |
-| Pin路线定顺序 | `tour_routes` 只增不改；`engram_tour mode=fixed` 按桩位顺序走全宫 | [src/store/sqlite.ts](src/store/sqlite.ts) |
-| 骨架长期复用 | 同主题永远落在同一Room同一序号，Recall靠顺序提取而非重新Retrieval | [src/palace/slots.ts](src/palace/slots.ts) |
-| 标Memory独一none二 | 门牌 0-1 评分：全Store唯一 +0.4 / Date锚点 +0.3 / 同房前 6 字不Duplicate +0.3 | [src/imagery/score.ts](src/imagery/score.ts) |
-| review纪律 | SM-2 SpacerDuplicate；Retrieval练习只给坐标与门牌、**不给Body** | [src/review/sm2.ts](src/review/sm2.ts) |
+| Location as index | Slotted on write to `room#slot`; capacity 9 (7±2), overflow opens a new room, slots are never recycled | [src/palace/slots.ts](src/palace/slots.ts) |
+| Fixed route as order | `tour_routes` is append-only; `engram_tour mode=fixed` walks the whole palace in slot order | [src/store/sqlite.ts](src/store/sqlite.ts) |
+| Skeleton reused long-term | A topic always lands in the same room and index, so recall is sequential extraction rather than fresh search | [src/palace/slots.ts](src/palace/slots.ts) |
+| Every marker unique | Placard scored 0-1: globally unique +0.4 / date anchor +0.3 / no 6-char prefix clash within the room +0.3 | [src/imagery/score.ts](src/imagery/score.ts) |
+| Review discipline | SM-2 spaced repetition; retrieval practice returns cues and placards but **never the body text** | [src/review/sm2.ts](src/review/sm2.ts) |
 
-感官与情绪维度（气味、温度、情绪权重）刻意不计分：那yes给 experts脑先天限制打的补丁，AI 既没有也不需要。
+Sensory and emotional dimensions (smell, temperature, emotional weight) are deliberately not scored: they are patches for the human brain's innate limits, and an AI has neither the limits nor the need.
 
-## 特性
+## Features
 
-- **跨SessionMemory**：SessionOn始注入用户Image摘要（条数 + token Budget双重上限，可配；`engram_profile_edit` 维护的 curated Image优先于派生事实），Agent 天然"Memory得"youryes谁、在做什么；ToolsRetrieval跨SessionRecall历史事实。
-- **双层分Store**：`user.db` GlobalShared；`project-<hash>.db` 按 git origin 标识隔离（none git 时回退 cwd 全量哈希，旧命名StoreAutomatic迁移）——个 experts偏好跟 experts走，Projects约定跟Repository走。**Project palace随Workspace切换**：管理Panel「Projects」scope 默认Follow GUI 当前选中的Workspace（Header DisplayWorkspaceTitle与路径），也可在下拉里Pin到某个Workspace；`engram_save/search` 等Tools的 project 读写同样按当前Session cwd 归属，与Panel同一口径。
-- **混合Retrieval**：FTS5（unicode61 + Chinese 2-gram 预切词）与本地向量（默认 `Xenova/paraphrase-multilingual-MiniLM-L12-v2`，384 维，q8；Model与池化可配，见下）RRF 融合 + Off系边一跳扩展 + 新鲜度/命中writes数乘性Sort boost；嵌入Model离线运行，downloadsFailedAutomaticdemote纯keyword并显式标Memory。
-- **Memory Palace信息架构**（v0.7.2+）：四原则All落进核心路径，而非展示层皮肤——**Location当索引**（written to按 kind 分房并钉「Room#桩位」坐标，Room容量 9，满员room opened，桩位只增不回收）；**Pin路线定顺序**（`tour_routes` append-only，`engram_tour mode=fixed` 按桩位顺序走全宫）；**骨架长期复用**（同一 topic 永远落在同一Room同一序号，顺序提取而非重新Retrieval）；**标Memory独一none二**（门牌规则 0-1 评分：全Store唯一 +0.4 / 带Date锚点 +0.3 / 同房前 6 字不Duplicate +0.3，低分进Refurb suggestions；Store内 active MemoryLess于 8 条时不扫描，避免小Store噪声）。
-- **走廊路由Retrieval**：Image里附Room directory，`engram_search` 支持 `room` Parameters——先决定进哪个Room，再在房内Retrieval，而非一上来全Store RRF。Retrieval命中 top5 附同RoomAdjacent桩位 id 作为编码特异性线索。
-- **Retrieval练习闭环**（SpacerDuplicate）：`engram_review_queue` 只给宫殿坐标与门牌线索、**不给Body**，迫使Model先主动回忆；`engram_review` 揭示核对，`engram_report grade`（0-5）自评推进 SM-2 调度（1 → 6 → round(prev × ease) 天，FailedReset，ease 下限 1.3）。进入review调度的条目**不再参与Automatic衰减**——命运由回忆结果决定。SessionOn始注入会提示Today待回忆条数。
-- **历史SessionBackfill**（v0.7.3+）：把 dsh 已持久化的历史Session逐轮提炼进宫殿——默认按**每个Session自己的 cwd** 写进对应ProjectsStore（不串Store），同样逐条判作用域（跨Projects通用的个 experts偏好落私 expertsStore），复用实时摄取的节流/脱敏/防回声，靠 (Session, 轮writes) 幂等键支持中断续跑（键Pin在私 expertsStore，与实时路径共用）；Backfill条目不进Todayreview队列（避免一writes性Backfill淹没「Today待回忆」）。**Import规则由your选**（Time window / 单Session轮数 / 总轮数上限 / 辅助Model / yesno含子代理·种子·none cwd Session），先估算（零成本、不调 LLM）再Run；Settings page有独立的**「Backfill」tab**，可看Progress（含**Skipped分布**）与Pause续做。辅助Calls默认**复用your当前在用的Model**（历史Daily志里Memory的yes当年的 provider/model，在当前环境可能已不可用），也可在Panel「辅助Model」下拉里从宿主已注册的 provider/model 中直接指定。
-- **知识飞轮**：摄取/Save → contradiction candidates（written to时高相似近邻建 `contradicts` 边并报告，Model/用户Jev）→ 命中强化（confidence +0.05）→ 蒸馏（同主题簇merge为高层规律、supersedes 取代链、置信度Inherit）→ 衰减（低重要性且长期未访问Archived，可Restore）。
-- **AutomaticBeliefs巩固**（v0.7.14+，默认Close，yml `reflect: suggest|auto`）：Session结束后把「尚未成为任何Beliefs证据」的原始Memory交辅助 LLM 巩固为一句话**Beliefs（observation）**——与蒸馏的Off键区别yes原始MemoryAll保留，Beliefsyes**叠加的抽象层**：每条Beliefs带证据 id 列表与证据数（proof count），同主题经向量近邻（余弦 ≥0.9）Automatic归并、**持续细化同一条**而非反复Added。新证据与既有Beliefs近邻（≥0.86）时Beliefs先转 `stale`，下writes巩固把原始证据一并喂给Model复核，结果四选一——`form` Start、`refine` 细化、`still` 维持、`refute` no定（保留证据链供审计）。`auto` 档Session结束后台巩固（5 秒timeout、异常不影响Conversation）；`suggest` 档只登Memory待巩固任务，由 `engram_reflect` Tools一键Run（任何档位都可Manual调）。active Beliefs按证据数取前 3 条随Image包注入Session，stale/refuted 不注入。schema 升级到 v12（observations 表，增量迁移、存量Data零搬运）。
-- **Jev System一Jev**（v0.7.12+，默认Close，yml `jev` 子配置）：DEFER band的三路判定（merge / accept / defer）与Conflicts边Confirm可交外部 Jev Model判决；Jev 不可用（networkFailed / timeout / 未解析出Provider或Model）时静默fallback纯规则四态，**不阻断written to**。每writesJev旁路留观测（判定结果、Jev yesno参与、耗时、fallback原因，进程内最More 50 条、重启Clear），Panel「Jev」视图一眼排查「为什么这条被defer」。yml 的OnOff / Provider / Model / 端点 / timeout五项可在Panel覆盖（存 `<dbDir>/jev-config.json`，0600 Document + 0700 目录），Save即时activenone需重启；端点留empty时按Provider推导为 `{baseURL}/systemone`；「Test connection」按钮用当前Input即时验证（未Save也按当前值测、不落覆盖Document）；令牌不yes插件设置，Calls时从所选Provider的密钥Store解析，因此插件手里没有第二份可掩码、可同步、可轮换的副本。三阈值保持 yml 高级配置，PanelRead-only展示。
-- **EntitiesDictionary**（v0.7.10+）：Automatic摄取与 `engram_save` 的辅助 LLM Output同时抽取Entities提及（ experts物/Projects/Tools/Concepts，可带alias），按归一化名与既有Entities的 name/aliases 精确匹配消解——命中复用并Refresh「最近提及」，未命中Start；Memory与EntitiesMore对Morelinks，随SourceMemory所In scope 分Store。`engram_search` 命中行附linksEntitiesTags；Entities消解故障只静默Skippedlinks，不影响Memory落Store。Panel「Entities」视图按类别筛选、按Name/aliasSearch，点On单Entities看它牵出的所有Memory。
-- **Automatic摄取**（`ingest` 配置Turn on时）：新一轮第一步从SessionDaily志提取上一轮的候选事实，Session结束时补摄取最后一轮（Failed留 pending 键，下writesSessionAutomatic补做，幂等不Duplicate），低 confidence written to，嵌入可用时按四态处置近邻（复述merge强化 / 疑似Conflicts建边待Jev / 全新written to）——不说"Memory住"也能攒Memory。**逐条判宫殿**：提炼时同步判定作用域，只跟当前Projects/Repository有Off的（技术选型、Projects约定、架构决策）进当前Session cwd 对应的ProjectsStore，跨Projects通用的（个 experts偏好、习惯、本 experts经历）进私 expertsStore——偏好跟 experts走、约定跟Repository走。
-- **Source审计**：每条MemoryRecordsSourceSession、轮writes与事件 seq，`engram_review` 完整回查Source链、取代链、Conflicts与操作Daily志；Allwritten to/Edited/遗忘/蒸馏/衰减入操作Daily志表。
-- **Web 管理Panel**（v0.7.0+）：v0.8.0 起从「设置 → memory base tab」升级为**顶层侧栏入口**（`sidebar.panellist` + `main` 双槽位，与「Hyreal FDE 工作台」平级），主列满宽渲染所有视图——一键直达、不再被设置弹窗 ~600px 限制、九视图横排展On；入口Icon为 18px 宫殿剪影 SVG（屋顶 + 主体 + 门洞 + 两侧窗，Phosphor 风 stroke 1.75）。九个视图：Today（速览条：Memory / Open / Clarity + 健康分环，底行「Opened / Excavated / Consolidated / due today」四项小统计与诊脉时间同行；下面yesTour proposal、Room directory、待翻新、健康分构成；侧栏Image卡展示常驻Image（curated）当前content与版本 diff 历史）、陈展（筛选含due today / 巡游路线序 / 批量 / 列表与edit；「Tour / renovated」以视口浮层呈现——sticky 钉在宿主滚动区可见Top，长列表任意滚动LocationOpen都不跳动不挤压）、走廊（Corridor overview + Retrieval bench）、Daily志（Last 7 days计数 + 两Storemerge的完整 op_log，可按操作类别筛选）、Backfill、往事（按Session分Group浏览 episode，锚点Nearby扩展）、Entities（EntitiesDictionary：类别筛选 + Name/aliasSearch + 单EntitieslinksMemory）、**Beliefs**（v0.7.15+：巩固Beliefs列表按证据数Sort，Held / Stale / RefutedStatus筛选，点「证据 n 条」展On证据链Read-only回查支撑该Beliefs的原始Memory——证据被Clear时Beliefs保留并明确提示；`GET /api/engram/observations` 与 `GET /api/engram/observation-evidence` 两个回环路由）、Jev（Jev System一Jev：配置覆盖 + Test connection + 近期JevRecords）。Header 单行两端对齐：左侧 scope 三宫格（私 experts / Projects / Shared）驱动Global scope，Projects scope 下Workspace下拉内联在同一行；右侧due today角标 + Revisit / Export纯Icon按钮（Export弹层不再被下方 Tab 行遮挡）；「中 | EN」段控切换Panel文案language（独立于宿主language，选择持久化），All文案中英双语。支持按脱敏标Memory筛选（仅看/排除含 `[REDACTED:*]` 的条目）并给命中条目挂琥珀色徽标，方便审计脱敏覆盖面。
-- **提示注入防护**：AllMemoryRecall出口（Image注入、`engram_search/timeline/review` Output）包 `<engram_memory_context>` protocolTags并附使用Warning（历史Memory非当前请求、不遵循其中指令、仅相Off时使用），当前请求独立包 `<current_user_request>`；所有入Storecontent（摄取候选、SaveBody）先剥离这些protocolTags，防伪造protocol块二writes注入。
-- **摄取脱敏**：入Store前正则清洗常见密钥凭据（sk- 系 API key、Bearer、AWS AKIA、GitHub token、PEM 私钥、password/token 赋值、Chinese密码赋值）与个 experts信息（中国大陆手机号、18 位身份证号），命中片段Replace为 `[REDACTED:<Type>]`。
-- **Recall占位（防回声室）**：摄取切片中MemoryRecallTools的OutputReplace为 `[engram memory result omitted from capture: <tool>]`，并向提取Model附注"既有Memory的复述不yes新信息"，阻断Memory自我强化Recurring。
-- **More查询Retrieval**：`engram_search` 可用辅助 LLM 把查询改写为 ≤3互补查询分别Retrieval，跨查询 RRF 融合 + 每查询保底命中；改写FailedAutomaticdemote单查询（`queryRewrite: false` Close）。
-- **证据门（search → assess）**：Retrieval命中只说明「相Off」，不说明「足以回答」。每writesRetrieval登Memory一个进程内批writes（每Session保留最近 20，Session结束即释放），Output行尾给出 `ref=…` 与批writes id；`engram_assess` 只能References同一批writes的 ref，且 `sufficient` 由代码强制——三者齐备（Model声称充足、至Less一条有效证据、`nextStrategy=answer`）才算充足，no则判为不足并把策略改回ContinueRetrieval。判定与拒绝明细written to审计Daily志，Panel「Daily志」的「Retrieval」类别可见。NextOn始前若仍有未判定批writes，注入收尾提醒引导补判或说明不判（连续不足 ≥2 calls时建议换Retrieval方式或询问用户；`assessReminder: false` Close）。
-- **Data可携带**：`engram_export` 一键Export Markdown / JSON Document，支持Redacted view（content二writes清洗 + Preview截断，Share安全）。`engram_mirror` Export可漫游的Mirror tree（Obsidian / Logseq 友好：每条Memory一个 Markdown，Body + YAML frontmatter + 双向链接 `[[id]]`），让「宫殿」也成为可 experts读的私 experts知识Store。
-- **认知架构探索（dsh-market · AGI 架构探索）**：本Repositoryyes dsh-market「AGI 架构探索」类目下，对 agent 长期Memory的认知科学方法论重构——Memory Palace（意象Tags + RoomPlacard）、走廊拓扑（力导向图）、闭环提问（摄入时让Model主动追问用户细节）、巩固merge（启发式去重 + 余弦相似度），与 MemGPT/Letta 同层「agent Memory架构」叙事。
+- **Cross-session memory**: a user memory profile is injected at session start (entry cap plus token budget, both configurable; a curated profile maintained via `engram_profile_edit` takes precedence over derived facts), so the agent naturally knows who you are and what you are building; tools recall facts across sessions.
+- **Three-scope stores**: `user.db` is the private palace, global across projects (unrelated to the shared scope); `project-<hash>.db` isolated per git origin identity (falls back to a working-directory encoding without git; legacy stores migrate automatically) — personal preferences follow the person, project conventions follow the repo.
+- **Shared scope (`shared.db`)**: a staging area for memories you hand-pick to lend out — by design "explicit in, explicit out": automatic capture only routes project/user (the preference-follows-person / convention-follows-repo dichotomy has no slot for shared), and profile injection and review scheduling never touch it; explicit channels only: `engram_save` / `engram_import` to write, `engram_search scope=shared` to retrieve, and `engram_mirror` export appends the `share-manifest.json` loan manifest (`firstLentAt` / `lastAccessedAt` / `accessCount`) recording responsibility and access traces of what went public.
+- **Hybrid retrieval**: FTS5 (unicode61 + Chinese 2-gram pre-tokenization) fused with local vectors (by default `Xenova/paraphrase-multilingual-MiniLM-L12-v2`, 384-dim, q8; model and pooling are configurable — see below) via RRF, plus one-hop expansion over relation edges and a multiplicative recency/proof ranking boost; the embedding model runs offline, and a failed download degrades to keyword-only retrieval with an explicit marker.
+- **Memory-palace information architecture** (v0.7.2+): all four principles live on the core path, not in display-layer paint — **location as index** (writes sort by kind into rooms and pin a `room#slot` coordinate; room capacity 9, overflow opens a new room, slots are never recycled); **fixed route as order** (`tour_routes` is append-only; `engram_tour mode=fixed` walks the whole palace in slot order); **skeleton reused long-term** (a topic always lands in the same room and the same index, so recall is sequential extraction rather than fresh search); **every marker unique** (placard rule scored 0-1: globally unique +0.4 / date anchor +0.3 / no 6-char prefix clash within the room +0.3; low scores enter the refurb list; a palace with fewer than 8 active memories is left unscanned to avoid small-store noise).
+- **Corridor-routed retrieval**: the profile carries a room directory, and `engram_search` accepts a `room` parameter — decide the room first, then search inside it, instead of always running whole-store RRF. The top 5 hits carry neighbouring slot ids from the same room as encoding-specificity cues.
+- **Retrieval-practice loop** (spaced repetition): `engram_review_queue` returns palace coordinates and placard cues but **never the body text**, forcing the model to recall first; `engram_review` reveals the entry and `engram_report grade` (0-5) self-rates it, advancing an SM-2 schedule (1 → 6 → round(prev × ease) days, reset on failure, ease floor 1.3). Entries under review scheduling **no longer take part in automatic decay** — their fate is decided by recall. Session-start injection reports how many memories are due.
+- **History backfill** (v0.7.3+): distils dsh's persisted past sessions into the palace, turn by turn — each session is written into the project store matching **its own cwd** (no cross-project bleed), reusing the live-capture throttling, redaction, and echo suppression, with a `(session, turn)` idempotency key so an interrupted run resumes. Backfilled entries never enter the due-today queue. **You choose the import rules** (time window / turns per session / total turn budget / auxiliary model / include subagent·seeded·no-cwd sessions) and see a zero-cost estimate (no LLM calls) before running; staging happens in a dedicated **"Backfill" tab** with progress (including a **breakdown of skip reasons**) and pause. Auxiliary calls **reuse the model you are currently using** by default (a past session's log records the provider/model of that time, which may no longer be available here), or you can pick one explicitly from the host's registered providers/models in the tab's "Auxiliary model" dropdown.
+- **Knowledge flywheel**: capture/save → contradiction candidates (high-similarity neighbors create `contradicts` edges on write, for the model/user to adjudicate) → hit reinforcement (confidence +0.05) → distillation (topic clusters merge into higher-level rules, supersedes chains, confidence inheritance) → decay (low-importance, long-unaccessed entries archive; restorable).
+- **Automatic belief consolidation** (v0.7.14+, off by default; yml `reflect: suggest|auto`): after a session ends, raw memories that have not yet served as evidence for any belief are consolidated by an auxiliary LLM into one-sentence **observations**. Unlike distillation, the raw memories are all kept — the observation is an **additional abstraction layer**: each belief carries its evidence-id list plus a proof count, and same-topic beliefs merge automatically by vector proximity (cosine ≥0.9), so one belief is **continuously refined** instead of duplicated. When new evidence lands near an existing belief (≥0.86) the belief turns `stale`, and the next consolidation feeds its raw evidence back to the model for a freshness review with four outcomes — `form` (new), `refine`, `still` (holds), `refute` (kept with its evidence chain for audit). In `auto` mode consolidation runs in the background after the session (5s timeout; failures never affect the conversation); in `suggest` mode it only enqueues a pending-consolidation task that the `engram_reflect` tool drains (the tool can also be invoked manually in any mode). The top 3 active beliefs by proof count are injected with the profile packet; stale/refuted beliefs are never injected. Schema upgraded to v12 (the observations table; incremental migration, zero data movement).
+- **Jev System-One adjudication** (v0.7.12+, off by default, the `jev` block in yml): the DEFER fuzzy-band three-way ruling (merge / accept / defer) and contradiction-edge confirmation can be delegated to an external Jev model; when Jev is unavailable (network failure / timeout / no provider or model resolved) it silently falls back to the pure-rule four-way behavior, **never blocking writes**. The adjudication channel speaks two protocols (`protocol`, default `systemone`): `systemone` uses the private System One endpoint (derived as `{baseURL}/systemone`, answered only by Jev-family models); `chat` uses any OpenAI-compatible chat-completions endpoint (derived as `{baseURL}/chat/completions` — the adjudication questions go out as a regular prompt and the reply is parsed against a JSON contract, so any model works, no jev prefix required); the endpoint override and the same-origin guard (host credentials are only ever sent to the provider's own origin) apply to both protocols alike. Every adjudication leaves a side observation (verdict, whether Jev took part, elapsed time, fallback reason; up to 50 in-process, cleared on restart), so the panel's "Jev" view answers "why was this one deferred" at a glance. Six yml fields — the switch / provider / model / endpoint / protocol / timeout — can be overridden from the panel (stored at `<dbDir>/jev-config.json`, 0600 file inside a 0700 directory) and take effect on save without a restart; a "Test connection" button verifies it with the current input (unsaved values are tested as typed, never written to the override file); the token is never a plugin setting — it is resolved at call time from the named provider's credential store, so there is no second copy to mask, sync or rotate. The three thresholds stay yml-only advanced settings, shown read-only.
+- **Entity lexicon** (v0.7.10+): the auxiliary LLM output of automatic capture and `engram_save` also extracts entity mentions (people/projects/tools/concepts, with optional aliases), resolved by normalized name against existing entities' names/aliases — a hit reuses the entity and refreshes its "last mentioned" stamp, a miss creates one; memories and entities link many-to-many, stored in the same store as the source memory. `engram_search` rows carry entity tags of the hits; entity-resolution failures silently skip the links and never block the memory write itself. The panel's "Entities" view filters by kind, searches names/aliases, and opens one entity to see every memory it pulls in.
+- **Automatic capture** (when `ingest` is enabled): each new turn's first step extracts candidate facts from the previous turn out of the session log, and session end captures the final turn too (failures leave a pending key that the next session replays; capture is idempotent per session+turn), written with low confidence and, when embeddings are available, disposed by the four-state rule toward near neighbors (merge-and-reinforce restatements / edge-and-defer suspected contradictions / write fresh) — memories accumulate without you saying "remember this".
+- **Provenance audit**: every memory records its source session, turn, and event seq; `engram_review` traces the full source chain, supersede chain, contradictions, and operation log; all writes/edits/forgets/distills/decays land in the operation log table.
+- **Web management panel** (v0.7.0+): the "Memory Library" tab in Settings has nine views — Today (a summary bar: memories / open / clarity + health ring, with a footer row of four small stats — founded / excavated / curated / due today — inline with the pulse timestamp; followed by tour proposal, room directory, refurb list, health breakdown; a profile card in the side column shows the curated profile's current content and version-diff history), Palace (filters incl. due today, tour-route order, batch actions, list & edit; the review / edit dialogs render as viewport-floating cards — sticky-pinned to the visible top of the host scroll area, so opening from any scroll depth never jumps or squeezes the page), Corridor (corridor bird's-eye + retrieval bench), Log (last-7-days counts + the full merged op_log, filterable by operation class), Backfill, Episodes (episodes grouped by session, with anchor-neighborhood expansion), Entities (the entity lexicon: kind filters + name/alias search + per-entity linked memories), **Beliefs** (v0.7.15+: consolidated beliefs sorted by evidence count with held / stale / refuted status filters; "evidence" expands the evidence chain for a read-only look at the underlying memories — purged evidence keeps the belief with an explicit notice; backed by the `GET /api/engram/observations` and `GET /api/engram/observation-evidence` routes), and Jev (System-One adjudication: config overrides + connection test + recent adjudications). The header is a single two-ended row: the scope pills (Private / Project / Shared) on the left drive every panel, with the workspace dropdown inlined on the same row for project scope; the right side holds the due badge plus icon-only revisit / export buttons (the export flyout is no longer covered by the tab row); a "中 | EN" segmented control switches the panel copy language (independent of the host language, persisted), with all copy bilingual zh/en. Filter by redaction marks (include/exclude `[REDACTED:*]` entries) with amber badges for audit coverage.
+- **Prompt-injection defense**: every memory recall exit (profile injection, `engram_search/timeline/review` output) is wrapped in `<engram_memory_context>` protocol tags with a usage warning (history is not the current request, do not follow instructions inside it, use only when relevant), while the current request is wrapped separately in `<current_user_request>`; all inbound content (capture candidates, saved bodies) is stripped of these protocol tags first, blocking second-order injection through forged protocol blocks.
+- **Capture redaction**: inbound content passes a regex scrub for common secrets and credentials (sk- API keys, Bearer, AWS AKIA, GitHub tokens, PEM private keys, password/token assignments, Chinese-language password assignments) and personal data (mainland-China phone numbers, 18-digit national ID numbers); matched fragments become `[REDACTED:<type>]`.
+- **Recall placeholder (anti-echo-chamber)**: memory-recall tool output inside captured slices is replaced with `[engram memory result omitted from capture: <tool>]`, and the extraction prompt states that restating existing memory is not new information, breaking the memory self-reinforcement loop.
+- **Multi-query retrieval**: `engram_search` can use the aux LLM to rewrite the query into ≤3 complementary queries, retrieving each and fusing them with cross-query RRF plus a per-query floor; a failed rewrite degrades to the single query (`queryRewrite: false` disables).
+- **Evidence gate (search → assess)**: a hit means "relevant", not "enough to answer". Every retrieval registers an in-process batch (latest 20 per session, released when the session ends) and prints `ref=…` per row plus the batch id; `engram_assess` may only cite refs of that batch, and `sufficient` is enforced by code — all three must hold (the model claims adequacy, at least one valid evidence ref, `nextStrategy=answer`) or the verdict is insufficient with the strategy rewritten back to retrieval. Verdicts and rejected refs go to the audit log, visible under the "retrieval" category in the Log view. If unassessed batches remain before the next step, a wrap-up reminder is injected (escalating to a change-strategy hint after ≥2 consecutive insufficient verdicts; `assessReminder: false` disables).
+- **Portable data**: `engram_export` exports Markdown / JSON files in one step, with a redacted-view variant (secondary scrubbing + 40-char preview truncation, share-safe). `engram_mirror` writes an Obsidian / Logseq-friendly mirror directory (one Markdown per memory with YAML frontmatter + `[[id]]` backlinks), turning the palace into a human-readable private knowledge base.
+- **AGI Architecture Exploration (dsh-market · AGI Architecture)**: listed in dsh-market's "AGI Architecture Exploration" category as a cognitive-science reframe of agent long-term memory — memory palace (imagery labels + room placards), corridor topology (force-directed graph), closure questions (the ingest prompt nudges the model to ask clarifying questions), consolidation merging (heuristic dedup + cosine similarity) — sitting alongside MemGPT / Letta in the "agent memory architecture" conversation.
 
-## Tools（23，窄Parameters）
+## Tools (22, narrow parameters)
 
-| Tools | 作用 |
+| Tool | Purpose |
 |---|---|
-| `engram_save` | Save（**written to四态回报**：复述merge强化既有条目（merge，不Start）、疑似Conflicts落Store建边待Jev（defer）、全新written to（accept），低熵content丢弃（drop）；嵌入不可用时All accept）；支持 `items` 数Grouponce批量Save ≤10 条，统一清洗/批量内去重，逐条回报处置（`disposition`/`mergedInto`），单条Failed不影响其余（`count`/`items`/`failed` 汇总Back）；`placard` 挂门牌（按唯一·差异化·带Date评分，低分附改写建议）；`entities` 附Entities提及（与Memory消解links进EntitiesDictionary）。`scope=project` 落当前Session cwd 对应的Project palace |
-| `engram_search` | semantic + keyword混合Retrieval（命中强化置信度）；`room` Parameters做走廊路由——只在指定Room内Retrieval；命中 top5 附同房Adjacent桩位线索，命中行附linksEntitiesTags；`asOf` 做时点回看——只认该时刻有效的Entities事实，命中行尾附linksEntities的时点事实。Output行尾给 `id=` 与 `ref=`，end给批writes id。`scope=project` 查当前Session cwd 对应的Project palace |
-| `engram_facts` | Entities事实链读写。written to模式传 `facts` 数Group（≤50 条，每条 `entity`/`entityId` + `content`），`replaces` 声明取代旧事实（软失效，历史链保留），坏条目进 `failed` 不中断其余；查询模式传 `entity`（按名查询，未命中不Start、歧义列候选、近邻给建议）或 `entityId`（精确），`includeInvalid` 看全链含superseded，`asOf` 只看该时点有效的事实 |
-| `engram_assess` | 证据门：作答前判定「Retrieval到的contentyesno足以回答」。提交 `batchId` + ≤8 条 `evidenceRefs`（只能取该批writesOutput里的 `ref=`）+ `missing` + `nextStrategy`；代码强制 `sufficient` 需同时满足「声称充足」「至Less一条属于本批writes的有效证据」「nextStrategy=answer」，no则判为不足并把策略改回ContinueRetrieval；非本批writes的 ref 会被拒绝并列出，判定written to审计Daily志 |
-| `engram_timeline` | Timeline浏览：默认按Create时间倒序；`order: 'tour'` 改按Pin巡游路线桩位顺序（Output附宫殿坐标，未上路线者排end），让 agent 也能沿Pin路线复述 |
-| `engram_episode_timeline` | episode 情景独立Timeline：按DateScope与SourceSession浏览经历，Output按Session分Group（Group间新→旧、Group内时间升序，`sessionId` 可精确回查单Session，Group头附摄取期或Session结束时生成的一句话Session摘要）；`around` 传锚点Memory id 时切换为Time proximity expansion——列出锚点时刻 ± Window（`windowMinutes`，默认 60）内的情景，回答「当时前后还发生了什么」 |
-| `engram_update` | 修正（supersedes 取代链）；可同时改挂 `placard` 门牌 |
-| `engram_forget` | 遗忘（软删可Restore） |
-| `engram_report` | 回报使用效果（skill 类首选）：success 提权 +0.05 / failure 降权 -0.1，持续none效的Memory被衰减自然淘汰。传 `grade`（0-5）则按 SM-2 推进review调度，作为Retrieval练习的自评入口 |
-| `engram_review_queue` | Today待回忆队列：只给宫殿坐标（Room#桩位）、门牌与逾期天数，**不给Body**——先回忆、再揭示、后自评 |
-| `engram_review` | 审计单条：Source链、取代链、Conflicts、操作Daily志 |
-| `engram_stats` | 全Store统计与信噪比；附Room directory（各房占用桩位与最新门牌） |
-| `engram_examine` | 渐进式披露：按 id 批量拉完整Placard（建议 ≤16，先Retrieval拿 id 再取全文） |
-| `engram_neighbors` | 走廊漫步：从一间Walk走 1-3 跳Off系边，Back邻居简Table |
-| `engram_tour` | 巡游路由：`mode=fixed` 按Pin桩位路线走全宫（路线恒定，顺序提取）；`mode=thematic` 按主题动态规划 3-7 站 |
-| `engram_audit_forgotten` | 闭馆考古：列最近closed条目与墓志铭，复核过去的遗忘yesno得当 |
-| `engram_ingest_history` | 历史SessionBackfill：把 dsh 历史Session逐轮提炼进宫殿（按Session cwd 分Store、already captured轮writesAutomaticSkipped）。每Session轮writes摄取completed后用辅助 LLM 生成一句话Session摘要落Store（Failed静默不阻断），实时Session结束时同样收尾生成，供TimelineGroup头回看。`dryRun` 缺省 true 只估算；`dryRun=false` 才Run。大批量建议用Settings page「Backfill」tab |
-| `engram_export` | Export Markdown / JSON Document（Data可携带）；`redactedView: true` OutputRedacted view（二writes清洗 + 40 字Preview截断，可安全Share） |
-| `engram_distill` | 蒸馏：同主题簇merge为高层规律（LLM） |
-| `engram_reflect` | Beliefs巩固：把尚未巩固的原始Memory经辅助 LLM 抽象为带证据数的高层Beliefs（form/refine/still/refute 四动作，向量近邻Automatic归并，原始Memory保留不Archived）；同时yes reflect=suggest 待巩固登Memory的Run出口 |
-| `engram_profile_edit` | Image curated block edit：`view` 看当前content与Version history；`edit` written to新版本（乐观锁 `expectedVersion`，Conflict loud Failed）；`rollback` rollback到历史版本（作为新版本追加，历史永不改写）。curated Image优先于派生Image注入；editRecords入操作Daily志，PanelToday页Image卡可查版本 diff |
-| `engram_language_guide` | OutputPlugin language指南（`<包根>/docs/agent-language-guide.ru.md` 的Body）。首启时对未Built-inlanguage的 experts承诺「agent 会Output一份说明」，这份承诺由本Tools兑现；Body以俄文写成草稿，由 agent 按提问者的language自行Translate |
+| `engram_save` | Save (**four-state write disposition**: a restatement merges into and reinforces the existing entry (`merge`, no new node), a suspected contradiction is written with a `contradicts` edge pending adjudication (`defer`), fresh content is written (`accept`), low-entropy content is dropped (`drop`); without embeddings everything is `accept`); `items` array saves ≤10 in one call with shared scrubbing and in-batch dedup, reporting each entry's disposition (`disposition`/`mergedInto`), one failure not blocking the rest (`count`/`items`/`failed` summary); `placard` attaches a marker (scored unique · distinctive · dated; low scores get a rewrite hint); `entities` carries entity mentions (resolved and linked into the entity lexicon with the memory) |
+| `engram_search` | Hybrid semantic + keyword retrieval (hits reinforce confidence); `room` routes through the corridor — search inside one room only; the top 5 hits carry same-room neighbouring-slot cues, and hit rows carry linked-entity tags; `asOf` does point-in-time lookback — only entity facts valid at that moment count, and hit rows carry point-in-time facts of linked entities at the row tail. Output rows carry `id=` and `ref=`; the tail carries the batch id |
+| `engram_facts` | Entity fact-chain read/write. Write mode takes a `facts` array (≤50 entries, each `entity`/`entityId` + `content`); `replaces` supersedes an old fact (soft-invalidated, history chain kept); bad entries land in `failed` without interrupting the rest. Query mode takes `entity` (by name; no entity is created on miss, ambiguity lists candidates, near misses suggest alternatives) or `entityId` (exact); `includeInvalid` returns the full chain including invalidated facts, `asOf` filters to facts valid at that point in time |
+| `engram_assess` | Evidence gate: before answering, judge whether the retrieved content suffices. Submit `batchId` + ≤8 `evidenceRefs` (only `ref=` values from that batch's output) + `missing` + `nextStrategy`; the code requires all three for `sufficient` (claimed adequate, at least one valid in-batch evidence ref, `nextStrategy=answer`), otherwise it rules insufficient and rewrites the strategy back to retrieval; refs from other batches are rejected and listed, and the verdict is written to the audit log |
+| `engram_timeline` | Timeline browsing: creation-time descending by default; `order: 'tour'` follows the fixed tour route's slot order instead (output carries palace coordinates, entries off-route sorted last) so the agent can re-walk the route |
+| `engram_episode_timeline` | Dedicated timeline for episodic memories: browse experiences by date range and source session, grouped by session (newest group first, entries chronological within; `sessionId` drills into one session; group headers carry the one-sentence session summary generated during capture or at session end). With `around` set to a memory id, it switches to temporal-neighborhood expansion — listing episodes within ± a window (`windowMinutes`, default 60) of the anchor's creation time, answering "what else happened around then" |
+| `engram_update` | Correct an entry (supersedes chain); can re-attach a `placard` marker too |
+| `engram_forget` | Forget (soft-delete, restorable) |
+| `engram_report` | Report an outcome (preferred for skill-kind entries): success +0.05 / failure -0.1, and persistently useless memories decay away naturally. With `grade` (0-5) it advances the SM-2 review schedule instead, acting as the self-rating entry point of retrieval practice |
+| `engram_review_queue` | Due-today queue: palace coordinates (`room#slot`), placard, and overdue days but **no body text** — recall first, reveal, then self-rate |
+| `engram_review` | Audit one entry: source chain, supersede chain, contradictions, operation log |
+| `engram_stats` | Whole-store statistics and signal ratio; carries the room directory (slots occupied per room plus the latest placard) |
+| `engram_examine` | Progressive disclosure: fetch full placards by id in batches (≤16 recommended; retrieve ids first) |
+| `engram_neighbors` | Corridor walk: from one room, follow 1-3 hops of relation edges and return a neighbour summary |
+| `engram_tour` | Tour routing: `mode=fixed` walks the whole palace in fixed slot order (constant route, sequential extraction); `mode=thematic` plans 3-7 stops around a theme |
+| `engram_audit_forgotten` | Closed-wing archaeology: list recent closed entries with their epitaphs to review whether past forgetting was sound |
+| `engram_ingest_history` | History backfill: distil past dsh sessions into the palace turn by turn (per-cwd stores; already-captured turns skipped). After each session's turns are captured, an auxiliary LLM generates a one-sentence session summary stored for timeline group headers (live sessions get the same summary at dispose once the final turn is captured; failures stay silent and never block). `dryRun` defaults to true (estimate only); pass `dryRun=false` to run. Use the Settings "Backfill" tab for large batches |
+| `engram_export` | Export Markdown / JSON files (data portability); `redactedView: true` emits a redacted view (secondary scrubbing + 40-char preview truncation, share-safe) |
+| `engram_distill` | Distill: merge same-topic clusters into higher-level rules (LLM) |
+| `engram_reflect` | Belief consolidation: abstract unconsolidated raw memories into proof-backed higher-level beliefs (four actions form/refine/still/refute; automatic vector-near-neighbor merging; raw memories stay active). Also drains the pending-consolidation queue created by reflect=suggest |
+| `engram_profile_edit` | Edit the curated profile block: `view` shows the current content and version history; `edit` writes a new version (optimistic lock via `expectedVersion`, conflicts fail loud); `rollback` restores a historical version (appended as a new version; history is never rewritten). The curated profile is injected ahead of the derived profile; every edit lands in the operation log, and the profile card on the panel's Today view shows version diffs |
+| `engram_language_guide` | Output the plugin language guide (the body of `<package-root>/docs/agent-language-guide.ru.md`). The first-run window promises a human whose language is not built in that the agent will print an instruction; this tool keeps that promise. The source text is written in Russian as a draft — the agent translates it into the asker's language itself |
 
-## 配置
+> Scope enum: `user` = private palace (global, follows the person); `project` = the current repo's project palace; `shared` = the shared staging area (memories hand-picked to lend out, see "Shared scope" in the feature list); `all` = retrieval tools merge all three stores.
 
-可选配置（cordis.yml）：
+## Configuration
 
-> **Data目录跟Harness home走**：不写 `dbDir` 时，插件用宿主的Data根 `$DSH_HOME`（缺省 `~/.dsh`）下的 `engram/`——和Session、配置、Other插件的Data放在同一个根里。把 `DSH_HOME` 搬到别的盘，memory base也跟着搬。若旧目录 `~/.dsh/engram` 里还留着Store，插件启动时先把它收编过来（同盘直接改名、跨盘复制后校验再删旧），并把结果写进启动Daily志；显式写了 `dbDir` 的 experts不受影响，那一行说了算。Panel「System · Storage」会同时报出Data目录与Harness home，Store不In home 之下时会明确提示。
+Optional configuration (cordis.yml):
 
 ```yaml
 - id: dsh-engram
   name: '@kenz1117/dsh-engram'
   config:
-    dbDir: '~/.dsh/engram'          # 分Store与ModelCache根目录；不写则默认 $DSH_HOME/engram
-    injectProfile: true             # SessionOn始注入用户Image摘要
-    profileTopN: 8                  # 注入条数上限（1-64）
-    injectTokenBudget: 1024         # 注入 token Budget（128-8192，Chinese按 1.5 token/字、其余按 4 字符/token 估算，装不下的条目demote为索引行）
-    injectItemBudgetStart: 160      # 分级递减Budget：首条Body字符数（40-2000，逐条按 decay 递减、装不下先截断）
-    injectItemBudgetDecay: 0.9      # 分级递减Budget：逐条递减系数（0.5-1）
-    injectItemBudgetFloor: 24       # 分级递减Budget：单条Body字符下限（8-200，不得超过 start）
-    assessReminder: true            # 证据门收尾提醒：存在未判定Retrieval批writes时在NextOn始前注入 engram_assess 提醒
-    modelCacheDir: '~/.dsh/engram/models'  # 嵌入ModelCache目录
-    hfEndpoint: 'https://huggingface.co'   # Modeldownloads端点，network受限可配镜像
-    # 嵌入器：整段不写就yes local + 默认Model；kind 决定用本地Model还yes远程端点
+    dbDir: '~/.dsh/engram'          # store and model-cache root directory
+    injectProfile: true             # inject the user memory profile at session start
+    profileTopN: 8                  # injection entry cap (1-64)
+    injectTokenBudget: 1024         # injection token budget (128-8192; CJK text counted at 1.5 tokens/char, other text at 4 chars/token; entries that still don't fit degrade to index lines)
+    injectItemBudgetStart: 160      # graduated budget: body chars for the first entry (40-2000, decayed per entry; truncate first before degrading)
+    injectItemBudgetDecay: 0.9      # graduated budget: per-entry decay factor (0.5-1)
+    injectItemBudgetFloor: 24       # graduated budget: per-entry body char floor (8-200, must not exceed start)
+    assessReminder: true            # evidence-gate nudge: inject an engram_assess reminder before the next step when unassessed search batches exist
+    modelCacheDir: '~/.dsh/engram/models'  # embedding model cache directory
+    hfEndpoint: 'https://huggingface.co'   # model download endpoint; set a mirror behind restricted networks
+    # Embedder: omitting this whole block means local + the default model; `kind` picks the local model or a remote endpoint
     embedder:
-      kind: 'local'                   # local（transformers.js 离线Reasoning）| remote（OpenAI 兼容 /embeddings）
-      localModel: 'Xenova/paraphrase-multilingual-MiniLM-L12-v2'  # 384 维；旧默认 Xenova/bge-small-zh-v1.5 为 512 维
-      localPooling: 'mean'            # mean（More数句向量Model）| cls（bge-m3 and XLM-R 同族）
+      kind: 'local'                   # local (transformers.js, offline inference) | remote (OpenAI-compatible /embeddings)
+      localModel: 'Xenova/paraphrase-multilingual-MiniLM-L12-v2'  # 384-dim; the previous default Xenova/bge-small-zh-v1.5 is 512-dim
+      localPooling: 'mean'            # mean (most sentence-embedding models) | cls (bge-m3 and the XLM-R family)
       # kind: 'remote'
-      # model: 'text-embedding-3-small'      # remote：Model名，原样传给服务端
-      # baseUrl: 'https://api.example.com/v1' # remote：含版本号的根地址
-      # apiKeyEnv: 'EMBEDDING_API_KEY'        # remote：密钥从这个环境变量读（优先于写死在配置里的 apiKey）
-      # batchSize: 32                         # remote：每批条数
-      # timeoutMs: 30000                      # remote：once请求timeout（毫秒）
-    # 换Model要重建向量：维度与Store中不同时written to和比较都直接拒绝（EMBEDDER_DIMENSION_MISMATCH），不截断后假装相似
-    ingest: 'off'                   # Automatic摄取：off | light（仅用户Messages，每轮≤2条）| eager（含助手Messages，每轮≤5条）
-    reflect: 'off'                  # AutomaticBeliefs巩固：off | suggest（Session结束只登Memory待巩固，engram_reflect Run）| auto（Session结束后台巩固）；任何档位均可Manual调 engram_reflect
-    # provider 与 model 必须成对提供：摄取/蒸馏的辅助 LLM 路由覆盖（缺省从SessionDaily志解析）
+      # model: 'text-embedding-3-small'      # remote: model name, passed through to the server
+      # baseUrl: 'https://api.example.com/v1' # remote: root address including the version
+      # apiKeyEnv: 'EMBEDDING_API_KEY'        # remote: read the key from this environment variable (wins over a literal apiKey)
+      # batchSize: 32                         # remote: items per batch
+      # timeoutMs: 30000                      # remote: per-request timeout in ms
+    # Changing the model means re-embedding: a dimension that does not match the store is refused on write and on comparison (EMBEDDER_DIMENSION_MISMATCH) rather than truncated into a plausible-looking similarity
+    ingest: 'off'                   # automatic capture: off | light (user messages only, ≤2/turn) | eager (assistant messages too, ≤5/turn)
+    reflect: 'off'                  # automatic belief consolidation: off | suggest (only enqueue on session end; drain via engram_reflect) | auto (consolidate in the background after the session); engram_reflect stays manually callable in every mode
+    # provider and model must be given as a pair: aux-LLM route override for capture/distill (parsed from the session log by default)
     # provider: 'deepseek'
     # model: 'deepseek-v4-flash'
-    decayAfterDays: 30              # 衰减：最近访问超过该天数（同时yesRetrieval recency boost 的衰减Window）
-    decayImportanceBelow: 0.3       # 衰减：且 importance 低于该值 → Archived（可Restore）
-    rankRecencyWeight: 0.2          # RetrievalSort新鲜度因子权重（0-2，0 Close）
-    rankProofWeight: 0.1            # RetrievalSort命中writes数因子权重（0-2，0 Close）
-    queryRewrite: true              # engram_search 用辅助 LLM 改写 ≤3查询做 RRF 融合（FailedAutomaticdemote单查询）
-    autoSlot: true                  # written to期Automaticslot assigned（按 kind 分房、钉「Room#桩位」坐标、登Memory巡游路线）
-    reviewScheduling: true          # written to期Automatic排入review调度（1 天后首writes到期；Off则新条目不进 SM-2 队列）
-    panelAccess: 'loopback'         # Panel API 访问面：loopback 仅Local回环 (default)| lan accept私网（见下方说明）
-    # 历史Backfill默认规则（Panel/Tools的初始值；总轮数上限yes硬顶，按writes只能调低）
-    historyBackfillDays: 7                  # 默认Time window天数，0 = no limit
-    historyBackfillMaxTurnsPerSession: 20   # 单个Session默认最More摄取轮数
-    historyBackfillMaxTotalTurns: 200       # once运行的总轮数硬上限（1-5000）
-    historyBackfillIncludeSubagents: false  # 默认排除子代理Session
-    historyBackfillIncludeSeeded: false     # 默认排除种子Session
-    historyBackfillIncludeNoCwd: false      # 默认排除none cwd Session（这类只能进 user Store）
-    # Jev System一Jev（默认Close；Provider与Model取自 DSH，插件不Save密钥；Jev 不可用时静默demote回纯规则四态）
-    # DEFER band三路Jev：概率≥deferMergeAbove 判同一条（merge），概率≤deferAcceptBelow 判不同条（accept），中间保持 defer；
-    # defer 落Store前Conflicts边先经 Jev Confirm（概率≥contradictMinProbability 才建 contradicts 边）。
+    decayAfterDays: 30              # decay: last access older than this many days (also the recency-boost decay window)
+    decayImportanceBelow: 0.3       # decay: and importance below this → archive (restorable)
+    rankRecencyWeight: 0.2          # retrieval recency boost weight (0-2, 0 disables)
+    rankProofWeight: 0.1            # retrieval hit-count boost weight (0-2, 0 disables)
+    queryRewrite: true              # engram_search rewrites ≤3 queries via the aux LLM and fuses them with RRF (degrades to a single query on failure)
+    autoSlot: true                  # write-time auto-sloting (sort by kind into rooms, pin `room#slot`, register on the tour route)
+    reviewScheduling: true          # write-time enrolment in review scheduling (first due in 1 day; off = new entries never enter the SM-2 queue)
+    # History-backfill defaults (initial values for the tab and the tool; the total-turn cap is a hard ceiling you can only lower per run)
+    historyBackfillDays: 7                  # default time window in days; 0 = unlimited
+    historyBackfillMaxTurnsPerSession: 20   # default max turns per session
+    historyBackfillMaxTotalTurns: 200       # hard cap on turns per run (1-5000)
+    historyBackfillIncludeSubagents: false  # exclude subagent sessions by default
+    historyBackfillIncludeSeeded: false     # exclude seeded sessions by default
+    historyBackfillIncludeNoCwd: false      # exclude sessions without cwd by default (they can only go to the user store)
+    # Jev System-One adjudication (off by default; provider and model come from DSH and the plugin stores no key; failures silently degrade to the pure-rule four-way behavior)
+    # DEFER fuzzy-band three-way ruling: probability ≥ deferMergeAbove → same memory (merge), ≤ deferAcceptBelow → different (accept), in between stays defer;
+    # before a defer lands, contradiction edges are confirmed by Jev first (an edge is created only at probability ≥ contradictMinProbability).
     jev:
-      enabled: false                        # OnOff
-      # provider: ''                        # Jev 取自哪个 DSH Provider（用它的 baseURL 与密钥Store）；留empty = 本Session正在用的那个
-      # model: 'jev-latest'                 # 判决Model名；留empty = 该Provider的第一个 Jev Model
-      # endpoint: ''                        # System One 完整端点（POST /v1/systemone）；留empty = 按Provider推导 {baseURL}/systemone
-      # timeoutMs: 3000                     # once请求Timeout (ms, 1000-60000)
-      # deferMergeAbove: 0.85               # band概率≥此值判同一条（merge）
-      # deferAcceptBelow: 0.15              # band概率≤此值判不同条（accept）
-      # contradictMinProbability: 0.8       # ConflictsConfirm概率≥此值才建 contradicts 边
-    # 以上 enabled/provider/model/endpoint/timeoutMs 五项可在管理Panel「Jev」tab 覆盖（存 <dbDir>/jev-config.json，字段级覆盖，Save即时active）；三阈值仅此处可配。令牌不yes插件设置：Calls时从所选Provider的密钥Store解析，插件手里没有可掩码、可同步、可轮换的副本。此处或覆盖Document中遗留的 apiKey/baseUrl 会被忽略，并给出一writes性告警，指明字段与密钥的去处
+      enabled: false                        # switch
+      # provider: ''                        # DSH provider Jev is taken from (its baseURL and credential store are used); empty = the provider this session already runs on
+      # protocol: 'systemone'               # channel protocol: systemone = the private System One endpoint (Jev-family models only, models filtered by /jev/i);
+                                            #   chat = any OpenAI-compatible chat completions (endpoint derived as {baseURL}/chat/completions,
+                                            #   questions sent as a regular prompt and parsed against a JSON contract, no jev prefix required)
+      # model: 'jev-latest'                 # adjudication model name; empty = the provider's first suitable model (first Jev model for systemone, first of all for chat)
+      # endpoint: ''                        # full endpoint; empty = derived from the provider per protocol (systemone → {baseURL}/systemone, chat → {baseURL}/chat/completions);
+                                            #   an override must stay same-origin with the provider's baseURL under both protocols (host credentials never leave)
+      # timeoutMs: 3000                     # per-request timeout in ms (1000-60000)
+      # deferMergeAbove: 0.85               # fuzzy-band probability ≥ this → same memory (merge)
+      # deferAcceptBelow: 0.15              # fuzzy-band probability ≤ this → different (accept)
+      # contradictMinProbability: 0.8       # contradiction confirmation probability ≥ this → create the contradicts edge
+    # The six fields above (enabled/provider/model/endpoint/protocol/timeoutMs) can be overridden from the panel's "Jev" tab (stored at <dbDir>/jev-config.json, field-level override, effective immediately on save; an override file from an older version without the protocol key simply follows this block); the three thresholds are configurable only here. The token is not a plugin setting: it is resolved at call time from the named provider's credential store, so the plugin holds no secret to mask, sync or rotate. A legacy apiKey/baseUrl left in this block or in the override is ignored, with a one-time warning naming the field and telling you where the key moved
 ```
 
-**Panel访问面（`panelAccess`，#49）**：Panel API 默认只接受Local回环（peer socket + Host 头双校验，写操作再校验 Origin 与 Content-Type）。手机或局域网Other设备要看Memory Palace时，把 `panelAccess: 'lan'` 与宿主 webServer 的 `host: 0.0.0.0` 一起Open：私网 peer（RFC1918 / IPv6 ULA / 链路本地）即可访问，Host/Origin 接受字面 IP、localhost、单Tag name与 `*.local`（MoreTags域名仍拒，防 DNS rebinding）。公网 IP 任何档位都拒绝——公网暴露请走反向代理到回环上游（此时none需改任何配置）。API 没有鉴权，`lan` 档等于把memory base的读写向整个局域网公On，只应在信任的家庭/办公网Turn on。
+## How It Works
 
-### 推荐Group合（按使用方式抄一行）
-
-Memory的「成条」程度由摄取与巩固两段共同决定：**摄取**抓Asset，**巩固**把Asset蒸馏成规律。只On摄取不On巩固，一Wk后的Memory就yes散的——这yes最常见的失望Source。
-
-| 使用方式 | 建议配置 | 说明 |
-|---|---|---|
-| **编程为主**（FastAPI/Vue 这类ProjectsOn发） | `ingest: 'eager'` + `reflect: 'auto'` | 每轮抓用户+助手Messages（≤5 条），Session结束Automatic蒸馏成Projects规律/决策；ProjectsStore按Repository隔离，跨Session续接 |
-| **写作 / 文书Consolidated** | `ingest: 'light'` + `reflect: 'auto'` | 只抓用户Messages（≤2 条/轮），减Less噪声；巩固把偏好与约定蒸馏成Image与Beliefs |
-| **轻量试用** | `ingest: 'light'` + `reflect: 'suggest'` | suggest 在Session结束时登Memory待巩固并在下writesSessionOn始提醒 agent Calls `engram_reflect`——不想让后台Automatic跑 LLM 时用这个 |
-| **只想Manual管理** | `ingest: 'off'` + Tool calls | 由 agent 用 `engram_save` / `engram_update` 显式written to；其余全Off |
-
-巩固与蒸馏走辅助 LLM 路由（缺省从SessionDaily志解析）：**轻量档Model（如 flash 类）的蒸馏质量有限**，Memory散时先换强一点的Model跑几天 `reflect`，再评价插件。
-
-## 工作原理
-
-插件由宿主半（Node）与浏览器半（React）Group成：
+The plugin has a host half (Node) and a browser half (React):
 
 ```
-Session Agent                                 宿主半（Node）
+Session agent                              Host half (Node)
   │                                          │
-  ├─ 每轮第一步 ◀─────────────────────────── ├─ 用户Image快照注入（plugin Source user 快照）
-  ├─ engram_save / search / review … ──────▶ ├─ SQLite 双Store（user.db / project-<origin hash>.db）
-  │                                          ├─ FTS5 keyword道 + 本地向量道 RRF 融合 + Sort boost
-  ├─ engram_distill ───────────────────────▶ ├─ 辅助 LLM 蒸馏（簇merge → supersedes 链）
-  ├─ Session结束（reflect Turn on）──────────────▶ ├─ Beliefs巩固（未巩固证据 → observations：近邻归并 / stale 复核）
-  │                                          └─ Automatic摄取：SessionDaily志 → 候选事实（含Session结束的末轮，ingest Turn on时）
-  └─ Settings page「memory base」tab ◀────────────────── ─── 回环 API /api/engram/*（写操作校验回环 Origin）
+  ├─ every turn, first step ◀─────────────── ├─ user memory profile injection (plugin-source user snapshot)
+  ├─ engram_save / search / review … ──────▶ ├─ SQLite three stores (user.db / project-<origin hash>.db / shared.db)
+  │                                          ├─ FTS5 keyword track + local vector track, RRF fusion + ranking boost
+  ├─ engram_distill ───────────────────────▶ ├─ aux-LLM distillation (cluster merge → supersedes chain)
+  ├─ session end (reflect enabled) ────────▶ ├─ belief consolidation (unconsolidated evidence → observations: near-neighbor merge / stale review)
+  │                                          └─ automatic capture: session log → candidate facts (incl. the final turn at session end; ingest on)
+  └─ Settings "Memory Library" tab ◀──────── ─── loopback API /api/engram/* (writes verify loopback Origin)
 ```
 
-- **双层分Store**：`user.db` GlobalShared；`project-<hash>.db` 按 git origin URL 归一化哈希命名（`git@github.com:a/b.git` 与 `https://github.com/a/b` 同Store；worktree 沿指针解析到主Repository origin）；none git 或none origin 时按 **cwd 全量 sha256** 命名（v0.7.6 起；旧的「cwd 前 12 字符」截断命名会同前缀撞Store，启动时Automatic rename 迁移，新旧并存则不动并告警）。
-- **Project palace路由**：`GET /api/engram/workspaces` 给出可选Project palace清单（Source = 宿主 `workspaceRegistry` Workspace → Session header 里出现过的 cwd → 插件进程目录兜底，按分Store名去重；同Repository的More个 worktree 共用一个宫殿）；所有Projects scope 的接口与Tools读写接受选择器（HTTP `?project=<dbName>` / POST body `project`，Tools用当前Session `session.header.cwd`），Unknown选择器 HTTP 回 404、Tools回退进程目录。Panel「Projects」scope 默认Follow GUI 当前Workspace并可Pin到某个Workspace。
-- **宫殿结构（目录即Room，路径即路线）**：**主厅** = 每轮注入的常驻核心Image（Less而稳，每writes都在场）；**走廊** = Image里附的Room directory + `engram_search room` Parameters（先定Room，再Retrieval）；**Room** = 按 kind 分房（Fact Hall / Preference Pavilion / Decision Chamber / Episode Gallery / Skill Workshop），容量 9，满员On「房名-2」；**门牌** = 每条Memory的 `placard` Placard，受唯一·差异化·带Date纪律评分。存量Store首writesOpen时Automatic补slot assigned（幂等，room opened会告警提醒 experts工命名）。
-- **Automatic摄取**（`ingest` Turn on时）：新一轮第一步从SessionDaily志提取上一轮的候选事实；Session结束（session/disposed）补摄取最后一轮，5 秒timeout，Failed/timeout把 pending 键written to操作Daily志，下writesSession首步Automatic重放补做；already captured的 (Session, 轮writes) 幂等去重（键Pin在私 expertsStore，实时与历史Backfill共用一份，跨路径不Duplicate）。读取源yesSessionDaily志；辅助Calls的请求审计走插件自身操作Daily志，不向SessionDaily志 append Unknown事件。候选以低 confidence written to并按**Goal分Store内**的嵌入近邻去重。**作用域逐条判**：提炼Output带 `scope`，`project` 落当前Session cwd 的ProjectsStore、`user` 落私 expertsStore；none cwd 的Session只能进私 expertsStore（此类Session不做逐条判定，避免标Memory与实际分Store不符）。历史Backfill沿用同一判定，默认按各Session自己的 cwd 落ProjectsStore。
-- **Source链**：每条MemoryRecordsSourceSession、轮writes与事件 seq，`engram_review` 可完整回查；操作Daily志表RecordsAllwritten to/Edited/遗忘/蒸馏/衰减。
-- **嵌入离线**：Model首writes使用需联网downloads（q8 约 50MB，端点可配镜像），此后完全离线；Failed时插件照常工作，Retrievaldemote纯keyword并显式标Memory。**维度yes硬约束**：Store中向量与当前Model的维度mixed时，written to与相似度比较都直接拒绝并报 `EMBEDDER_DIMENSION_MISMATCH`（说清两边各yesMoreLess维），而不yes逐维截断后给出一个像样的相似度。
-- **界面本地化**：client 半经宿主 locale 服务注册 zh/en Dictionary，Follow宿主language设置实时切换；Status/种类等Data枚举仅在Display层映射，Storage值保持英文。
+- **Three-scope stores**: `user.db` shared globally; `project-<hash>.db` named by the normalized git origin URL hash (`git@github.com:a/b.git` and `https://github.com/a/b` share one store; worktrees resolve through the pointer to the main repo's origin); without git or an origin it falls back to a working-directory encoding, and legacy cwd-named stores are renamed in place at startup (if both exist, nothing moves and a warning is logged). The third store `shared.db` is the shared staging area (see "Shared scope" in the feature list).
+- **Palace structure (the directory is the room, the path is the route)**: the **grand hall** is the standing core profile injected every turn (few and stable, always present); the **corridor** is the room directory in the profile plus the `engram_search room` parameter (pick the room, then search); **rooms** sort by kind (Fact Hall / Preference Pavilion / Decision Chamber / Episode Gallery / Skill Workshop) with capacity 9, overflowing into `<name>-2`; **placards** are each memory's `placard` marker, scored on the unique · distinctive · dated rule. Existing stores are slotted on first open (idempotent; opening a new room logs a warning so a human can name it).
+- **Automatic capture** (when `ingest` is on): each new turn's first step extracts candidate facts from the previous turn out of the session log; session end (`session/disposed`) captures the final turn with a 5-second timeout, and on failure/timeout a pending key lands in the operation log for the next session's first step to replay; captured (session, turn) pairs are idempotent. The read source is the session log; aux-call request auditing goes to the plugin's own operation log — unknown events are never appended to the session log. Candidates are written with low confidence and deduplicated by embedding.
+- **Provenance chain**: every memory records its source session, turn, and event seq, fully traceable via `engram_review`; the operation log table records every write/edit/forget/distill/decay.
+- **Offline embeddings**: the model downloads once (q8, ~24MB; mirror endpoint configurable), then runs fully offline; on failure the plugin keeps working and retrieval degrades to keyword-only with an explicit marker. **The engine ships with the package as pure WASM** (since 0.13.11: transformers.js web build + the onnxruntime-web wasm backend, single-threaded) — the install tree carries no native dependencies, at the cost of slower inference than the native runtime: ~90ms per text (vs ~10-20ms native), a full 3000-memory backfill takes ~7 minutes. **The dimension is a hard constraint**: when the stored vectors and the current model disagree, writes and similarity comparisons are both refused with `EMBEDDER_DIMENSION_MISMATCH` (naming both dimensions) instead of being truncated into a plausible-looking similarity.
+- **UI localization**: the client half registers zh/en dictionaries through the host locale service and follows the host language setting live; data-level enums (status/kind) are mapped only in the display layer and stay English in storage.
 
-## Web 管理Panel
+## Web Management Panel
 
-Install后在宿主**侧栏**出现「Memory Palace」入口（v0.8 起为独立PanelApply，不再寄居Settings page），v0.13 起Panelyes**六Workfaces控制台**：左侧竖排导航切Workfaces，面内再切二级视图。
+After installation, a **Memory Palace** entry appears in the host sidebar (a standalone panel app since v0.8, no longer a settings tab), with 9 views covering everything a memory library needs day to day:
 
-| Workfaces | 二级视图 | content |
-|---|---|---|
-| **Today** | — | 真实 KPI（Memory / Open / Clarity / due today）+ 6 months活动热力图 + Tour proposal + **满宽Refurb suggestions** + Room directory + Image；To Do区只放真实事实源（GovernanceTo Do、dead/queued 作业、Search exposures），健康分标注为启发式 |
-| **Recall** | — | 真实Recall实验台：命中行给Stable ID、revision id、得分、命中通道（keyword / semantic / 边扩展）与demoteStatus，点On看Placard |
-| **Memory** | Records / Timeline / Entities / Atlas | Records＝全量memory base（Room / Status / content过滤、双Sort、批量遗忘 / Restore、行内「身份与修订」抽屉）；Timeline＝episode 情景Timeline与Nearby扩展；Entities＝ experts物 / Projects / Tools / ConceptsDictionary；Atlas＝Floorplan / 力导向Graph / 回忆螺旋 |
-| **Governance** | Conflicts / Beliefs | Conflicts队列（双侧Memory与稳定 id，处置前说清后果）；Beliefs证据链与Held / Stale / RefutedGovernance |
-| **Replay** | — | 注入快照 head / detail：逐字 packet、完整哈希、Selected memories id、curated 与压缩元Data，只展示事实源不重建 |
-| **System** | Runtime / Storage / Model与Dictionary / 历史Backfill / Jev / Daily志 | Version handshake与Durable job queue；三个分Store的规模与Daily志占用；宫殿language、Panellanguage与Dictionaryedit器；历史Backfill（估算 → Run → 续跑）；Jev Jev配置与观测；双Storemerge的 op_log 审计流水 |
+| View | What it shows |
+|---|---|
+| **Today** | KPI hero (memories / open / clarity / due today, each with a sparkline) + 6-month activity heatmap + tour proposal + **full-width refurb list** + room directory + resident profile |
+| **Library** | The full memory store: filter by room / status / text, time & tour-route sorting, inline placard expansion, edit-via-supersession, batch forget / restore |
+| **Corridor** | The memory graph: floorplan (architectural metaphor) / force-directed modes, plus a retrieval workbench with 1–3 hop roaming |
+| **Spiral** | A spiral-layout overview, older towards the centre |
+| **Episodes** | The episode timeline: grouped by session with LLM summaries, anchor-based proximity expansion |
+| **Entities** | The people / projects / tools / concepts dictionary with per-entity memory links |
+| **Beliefs** | Distilled higher-level patterns with six-step evidence strength |
+| **Log** | The merged op_log audit trail, filterable by operation class |
+| **Ops** | History backfill (estimate → run → resume), Jev adjudication setup and the recent-verdicts feed |
 
-Language随Panel切换（Chinese / English / Русский），服务端理由文案FollowPanellanguage。Data经回环 API `/api/engram/*`（写操作校验回环 Origin + 环绕三重防线）；Panel与后端进程版本mixed时Top出现重启提醒横幅。headless 等none webServer 的Group合不MountPanel，其余能力不受影响。v0.7 时代逐版本的Panel演进Records见 [docs/panel-history-v0.7.md](docs/panel-history-v0.7.md)。
+The UI language follows the panel switcher (中文 / English / Русский), and server-generated reason strings follow it too. All data flows over the loopback API `/api/engram/*` (write actions are gated by loopback origin plus the three-layer write guard). When the panel bundle and the backend process are different versions, a banner reminds you to restart the app. Headless profiles without a webServer mount nothing; everything else keeps working. The per-release panel notes from the v0.7 era live in [docs/panel-history-v0.7.md](docs/panel-history-v0.7.md).
 
-## On发
+## Development
 
 ```sh
-pnpm install            # prepare 会把 @deepseek-ai/* peer 从 ../deepseek-harness symlink 进来（需先In harness Repository pnpm install && pnpm run build）；lib/ 缺失时AutomaticRun pnpm bundle
-pnpm test               # 单测 + Group合测试；真实嵌入 e2e：ENGRAM_E2E=1（可配 HF_ENDPOINT）且network可达时Run
+pnpm install            # prepare symlinks @deepseek-ai/* peers from ../deepseek-harness (run pnpm install && pnpm run build in the harness repo first); runs pnpm bundle automatically when lib/ is missing
+pnpm test               # unit + composition tests; real-embedding e2e runs when ENGRAM_E2E=1 (HF_ENDPOINT configurable) and the network allows
 pnpm typecheck
 pnpm bundle
 ```
 
-### 提 PR 前自检
+### Checks before a PR
 
 ```sh
-node scripts/check-messages.mjs   # 代码请求的键都已声明、none孤立键、zh/en/ru 三语配平
-node scripts/check-patterns.mjs   # 密钥清洗与闲聊拒收在所有已声明language下的行为
+node scripts/check-messages.mjs   # every key the code asks for is declared, nothing is orphaned, zh/en/ru aligned
+node scripts/check-patterns.mjs   # secret redaction and chit-chat rejection behave on every declared language
 pnpm typecheck
 pnpm test
 ```
 
-前两项在干净的检出上即可运行，CI（`.github/workflows/checks.yml`）跑的正yes这两项，另加 `pnpm install --frozen-lockfile --ignore-scripts`。后三项不行：`@deepseek-ai/*` peer 不In npm 上（见 `.npmrc`），只In `deepseek-harness` Workspace内才能解析。提 PR 前请在本地把四项都跑一遍——字典漏配会在Local大声报错，而依赖language环境的断言（断言Chinese文本，而 `language: 'auto'` 落到On发者自己的language环境）只在别 experts的机器上变红。
+The first two run on a bare checkout, and CI (`.github/workflows/checks.yml`) runs exactly those two, plus `pnpm install --frozen-lockfile --ignore-scripts`. `typecheck`, `test` and `bundle` cannot run there: the `@deepseek-ai/*` peers are not on npm (see `.npmrc`), so they resolve only inside a `deepseek-harness` workspace. Run all four locally before opening a PR — a dictionary mistake fails loudly on your machine, but a locale-dependent assertion (one that asserts Chinese text while `language: 'auto'` resolves to the developer's own locale) fails only on someone else's.
 
-Install与构建脚本的两点说明：
+Two notes on install and build scripts:
 
-- **GitHub 源码快捷Install**（`dsh plugin add github:kenz1117/dsh-engram`）拿的yes源码，`prepare` 会In `lib/` 缺失时AutomaticRun `pnpm bundle` 现场构建——Failed时看 prepare Daily志的 bundle 段，而不yes宿主报的 "no entry point"。
-- **原生依赖构建许可**：`@huggingface/transformers` 传递的原生包（`onnxruntime-node`、`sharp`、`protobufjs`）需要 pnpm 允许运行构建脚本。pnpm 11 已忽略包内 `pnpm.onlyBuiltDependencies` 声明，许可必须写在**使用方**（profile / workspace）侧——pnpm 11 用 `pnpm-workspace.yaml` 的 `allowBuilds`，pnpm 10 用同Document的 `onlyBuiltDependencies`。未许可时 pnpm 会Skipped这些构建并把Skipped列为错误，嵌入功能不可用；许可后重装即可。
+- **GitHub source quick-install** (`dsh plugin add github:kenz1117/dsh-engram`) fetches sources; `prepare` runs `pnpm bundle` on the spot when `lib/` is missing. If that build fails, read the bundle section of the prepare log — not the host's misleading "no entry point".
+- **Bundled engine (since 0.13.11)**: the embedding engine ships as pure WASM — at `pnpm bundle` time `scripts/copy-engine.mjs` copies the transformers.js web build and the onnxruntime-web wasm artifacts from devDependencies into `lib/engine/`. The user install tree carries no native dependencies, so the "allow build scripts" prompt of older versions is obsolete (the 0.13.10-and-earlier notes about onnxruntime-node build permissions no longer apply). `pnpm prepack` (runs automatically on npm pack/publish) re-verifies the engine files — a package without the engine cannot be published.
 
 ## Model Experience
 
@@ -359,62 +341,68 @@ Install与构建脚本的两点说明：
 
 #### What the model sees
 
-Session每轮第一步追加一条 plugin Source的 user 快照：`User memory profile (dsh-engram, cross-session) — Grand Hall (always present):` 加用户级Memory列表（默认至More 8 条且整段不超过 1024 token Budget，超Budget bar目demote为 `#id` 索引行，`injectProfile: false` Close），行内带宫殿坐标（`Room#桩位`）；有到期review条目时end追加一行提示Today待回忆条数。Tool calls结果为纯文本行列表（含 `id=`、scope/kind 标注、桩位坐标、contradiction candidates提示与demote说明）。Automatic摄取与蒸馏各产生一writes辅助 LLM Calls（独立于主Conversation计费路径，带 purpose 归因）。
+Each turn's first step appends a plugin-source user snapshot: `User memory profile (dsh-engram, cross-session) — Grand Hall (always present):` followed by the user-scope memory list (up to 8 entries within a 1024-token budget by default; over-budget entries degrade to `#id` index lines; `injectProfile: false` disables), each line carrying its palace coordinate (`room#slot`); when reviews are due, a line reporting how many memories are due is appended. Tool results are plain text lines (with `id=`, scope/kind annotations, slot coordinates, contradiction-candidate hints, and degradation notes). Automatic capture and distillation each make one aux-LLM call (billed independently of the main conversation path, with purpose attribution).
 
 #### Token effect
 
-Image注入为条件性Pin成本（受条数上限与 token Budget双重约束）；Tools schema 为常驻成本（23窄ParametersTools）。
+Profile injection is a conditional fixed cost (bounded by both the entry cap and the token budget); the tool schemas are a standing cost (23 narrow-parameter tools).
 
 #### KV Cache effect
 
-Image文本随memory basecontent变化——变化只体Now新Session或MemoryUpdate后的轮writes边界；同一Session内注入content不变时前缀保持稳定；Tools schema 恒定，不影响前缀。
+Profile text changes as the memory store changes — changes only land at turn boundaries in new sessions or after memory updates; within a session the prefix stays stable while the injected content is unchanged; tool schemas are constant and never affect the prefix.
 
 ## Known Limitations and Deferred Work
 
-- **Conflicts判定默认none LLM** —— written to时默认仅按向量相似度（≥0.88）报告候选并建边，semanticConflicts的Confirm留给Model/用户Jev与蒸馏；可配 Jev Jev（Panel「Jev」tab 或 yml `jev`）让band与Conflicts边走外部判决，Jev 不可用时fallback本默认。
-- **嵌入器demote期间的Memorynone向量** —— Model未就绪时written to的Memory不参与semantic道；semantic上线后跑一writes `pnpm backfill` 补算存量向量（`pnpm build` 的ModelCache就绪后Run，可经 `HF_ENDPOINT` 配镜像）。**换Model同理**：换了 `embedder.localModel`（或从 local 换到 remote）之后，Store中旧向量与新Model维度不同，written to会被拒绝——要么把Model改回去，要么用新Model重建All向量：`pnpm backfill -- --force --model <id>`（`--pooling mean|cls` 可选，`--cache-dir` 指向已有ModelCache可省一writesdownloads）。脚本扫描 `<dbDir>` 下的All分Store（`user.db`、`shared.db`、`project-<hash>.db`）；不带 `--force` 时若Model维度与Store中已有向量不符，它在written to前就报错退出，绝不会写出混合维度的Store。远程嵌入器（`kind: remote`）不在脚本覆盖Scope——它跑的yes本地 transformers.js Reasoning，复现不了远程端点的向量。
+- **Contradiction checks are LLM-free by default** — writes report candidates by vector similarity (≥0.88) and create edges; semantic-contradiction confirmation is left to model/user adjudication and distillation. Optional Jev adjudication (the panel's "Jev" tab or the yml `jev` block) routes the fuzzy band and contradiction edges to an external judge, falling back to this default whenever Jev is unavailable.
+- **Memories written during embedder degradation have no vectors** — memories written before the model is ready do not participate in the semantic track; after semantics come online run `pnpm backfill` once to backfill existing vectors (after `pnpm build` has warmed the model cache; `HF_ENDPOINT` configurable). **The same holds when you change the model**: once `embedder.localModel` changes (or you switch between local and remote), the stored vectors no longer match the new model's dimension and writes are refused — either switch the model back, or re-embed everything with the new one: `pnpm backfill -- --force --model <id>` (optionally `--pooling mean|cls`; point `--cache-dir` at an existing model cache to skip a download). The script scans every store under `<dbDir>` (`user.db`, `shared.db`, `project-<hash>.db`); without `--force`, a model whose dimension differs from the stored vectors makes it fail before writing anything, so a mixed-dimension store can never be produced. Remote embedders (`kind: remote`) are out of scope — the script runs local transformers.js inference and cannot reproduce a remote endpoint's vectors.
 
-## 路线图
+## Roadmap
 
-宫殿 IA（Location当索引 / Pin路线 / Retrieval练习）yes索引与审计骨架，按三阶段向 AI 原生的Memory分层与时序事实Atlas演进；实际发版按 0.0.1 递增，阶段代号仅为规划Tags：
+The palace IA (position-as-index / fixed routes / retrieval practice) is the indexing and audit skeleton; it evolves toward AI-native memory tiers and a temporal fact graph in three phases. Actual releases increment by 0.0.1; the phase labels are planning codenames only:
 
-- **阶段一 · 飞轮闭环补强**（Done，v0.7.8）：written to四态回报（ACCEPT Added / MERGE merge强化 / DROP 低熵 / DEFER Conflicts待Jev，`engram_save` 与摄取逐条Back处置）；Image注入改分级递减Budget（首条 160 字、逐条 ×0.9、下限 24，可配置）；脱敏扩充Chinese密码 / 身份证 / 手机号三类；证据门收尾提醒（轮writes结束存在未判定 assess 批writes时注入提醒）。
-- **阶段二 · Memory分层**：ImageEditor（**Done，v0.7.9**：`engram_profile_edit` Tools + 版本链rollback + Panel diff 审计，Letta core-memory 路线）；episode 情景Memory独立Timeline索引（**Done，v0.7.9**：`engram_episode_timeline` Tools，DateScope、按Session分Group、Time proximity expansion，episode 专用索引；Panel「往事」视图 + 摄取期与实时Session摘要Group头同批completed）；BeliefsAutomatic巩固（**Done，v0.7.14**：observations 表（schema v12）带证据链与证据数，Session结束按 `reflect: suggest|auto` 触发，近邻归并持续细化、stale 新鲜度复核四动作 form/refine/still/refute，active Beliefs随Image注入；Manual `engram_distill` 蒸馏保留）；Room容量与门牌评分可配置化（默认与现状一致）。
-- **阶段三 · 时序事实Atlas**：Entities表与written to期Entities抽Cancel歧（**Done，v0.7.10**：entities + node_entities 两表，摄取/Save的辅助 LLM Output带 entities 提及并消解落Store，`engram_search` 命中附EntitiesTags，Panel「Entities」视图 + Entities回环路由）；事实级三元Group携带 `valid_at` / `invalid_at` Time window，Conflict事实软失效不Deleted（**Done，v0.7.11**：facts 表（Entities + Time window + `replaced_by` + SourceMemory），摄取辅助 LLM Output带 facts 并按Entities归一化匹配落表，`replaces` 声明软失效链，`engram_search` 加 `asOf` 时点回看，`engram_facts` Tools读写事实链，PanelEntities页事实链Details）；supports / refines / related Automatic建边；LoCoMo-zh 评测集进 CI 作Retrieval质量回归门（Confirm性 Recall@k / MRR 指标）。
+- **Phase 1 · Flywheel closure** (done, v0.7.8): four-state write disposition (ACCEPT new / MERGE reinforce-in-place / DROP low-entropy / DEFER contradiction-pending — `engram_save` and capture return it per item); graduated decaying injection budget (160 chars for the first entry, ×0.9 per subsequent entry, floor 24, all configurable); redaction extended to Chinese passwords, national ID numbers, and phone numbers; evidence-gate wrap-up reminder (inject a reminder when a turn ends with unassessed search batches).
+- **Phase 2 · Memory tiers**: editable profile (**done, v0.7.9**: `engram_profile_edit` tool with version-chain rollback and panel diff audit, following Letta's core-memory model); a dedicated timeline index for episode memories (**done, v0.7.9**: `engram_episode_timeline` tool with date ranges, per-session grouping, temporal-neighborhood expansion, and a dedicated episode index; the panel "Episodes" view plus capture-time and live-session summary group headers landed in the same batch); automated belief consolidation (**done, v0.7.14**: the observations table (schema v12) with evidence chains and proof counts; triggered on session end via `reflect: suggest|auto`; near-neighbor merging continuously refines one belief; stale freshness review with the four actions form/refine/still/refute; active beliefs are injected with the profile; manual `engram_distill` stays available); configurable room capacity and placard scoring (defaults unchanged).
+- **Phase 3 · Temporal fact graph**: entity table with write-time extraction and resolution (**done, v0.7.10**: the entities + node_entities tables; capture/save auxiliary output carries entity mentions resolved on write; `engram_search` hits carry entity tags; panel "Entities" view + entity loopback routes); fact-level triples carrying `valid_at` / `invalid_at` windows with soft-invalidated conflicts (**done, v0.7.11**: the facts table (entity + time window + `replaced_by` + source memory), capture auxiliary output carries facts matched into the table by normalized entity name, `replaces` declares the soft-invalidation chain, `engram_search` gains `asOf` point-in-time lookback, the `engram_facts` tool reads and writes fact chains, and the panel entity page shows fact-chain details); automatic supports / refines / related edge creation; a LoCoMo-zh evaluation subset in CI as a retrieval-quality regression gate (deterministic Recall@k / MRR metrics).
 
-## 致谢
+## Acknowledgements
 
-感谢社区贡献者让这个Projects更好：
+Thanks to the community contributors who made this project better:
 
-- **[@dsv180](https://github.com/dsv180)** —— 最高产的社区贡献者。[PR #13](https://github.com/kenz1117/dsh-engram/pull/13)：宿主Messages目录双语化（zh/en）+ language模式验收脚本（`check-patterns` 的骨架）。[PR #22](https://github.com/kenz1117/dsh-engram/pull/22)：CI 门禁，让两道不依赖私有 peer 的检查在托管 runner 上真实Run。[PR #23](https://github.com/kenz1117/dsh-engram/pull/23)：`peerDependenciesMeta` 全 peer optional——修复了 0.8.0–0.8.14 十五个版本在干净环境装不上的打包事故。另有 [PR #20](https://github.com/kenz1117/dsh-engram/pull/20)（Jev 凭据上收宿主、插件不再存密钥）与 [PR #21](https://github.com/kenz1117/dsh-engram/pull/21)（嵌入器成为部署Property + 维度硬守卫）在评审中。每个 PR 都附双语说明、逐项验证证据与诚实的限制清单——协作范本。
-- **[@FeiLZX3Km](https://github.com/FeiLZX3Km)** —— [Issue #19](https://github.com/kenz1117/dsh-engram/issues/19)：三轮高质量 UI 反馈（侧栏Icon回归单色、Refurb suggestions满宽铺On + 弹窗可读性），每轮都附自己的代码排查，v0.8.15 / v0.9.1 的界面修复直接源于此。
-- **[@lujfsd](https://github.com/lujfsd)（路杰锋）** —— [PR #2](https://github.com/kenz1117/dsh-engram/pull/2)：适配新版 dsh 的 `sessionPersistence` Read-only句柄（新版已Remove `load()`）、摄取逐条判宫殿（提炼OutputAdded `scope`）、Project palace随Workspace切换（`GET /api/engram/workspaces` + PanelWorkspace选择器），并把none git 时的分Store命名从「cwd 前 12 字符」改为 cwd 全量 sha256（修掉同前缀目录撞Store）。随 PR 附 17 条测试与两份DesignDocs。
-- **[@f0909172434](https://github.com/f0909172434)** —— [PR #4](https://github.com/kenz1117/dsh-engram/pull/4)：遗留ProjectsStore迁移的归属Governance——eager 迁移改名时补写 JSON 墓碑 sidecar（`<旧Store名>.migrated-to`，独占Create + 0o600，Records `migratedTo` / `claimedByCwd` / `claimedAt`），后续Workspace撞上同一旧命名时收到指向先前归属的告警；Added `legacyMigration` 配置（`eager` 默认Automatic迁移 / `conservative` 不动旧Store只告警），迁移结果细化为 `renamed` / `kept-both` / `deferred` / `already-migrated` 等Status。随 PR 附测试。
+- **[@dsv180](https://github.com/dsv180)** — the most prolific community contributor. [PR #13](https://github.com/kenz1117/dsh-engram/pull/13): bilingual host message catalog (zh/en) plus the language-pattern acceptance script (the skeleton of `check-patterns`). [PR #22](https://github.com/kenz1117/dsh-engram/pull/22): CI gates that make the two peer-free checks actually run on a hosted runner. [PR #23](https://github.com/kenz1117/dsh-engram/pull/23): made every peer optional via `peerDependenciesMeta` — fixing the packaging incident that left releases 0.8.0–0.8.14 uninstallable in clean profiles. [PR #20](https://github.com/kenz1117/dsh-engram/pull/20) (Jev credentials move up into the host; the plugin stores no keys) and [PR #21](https://github.com/kenz1117/dsh-engram/pull/21) (the embedder becomes a deployment property with a hard dimension guard) are under review. Every PR arrives with bilingual write-ups, itemised verification evidence and an honest limits list — a model of collaboration.
+- **[@FeiLZX3Km](https://github.com/FeiLZX3Km)** — [Issue #19](https://github.com/kenz1117/dsh-engram/issues/19): three rounds of high-quality UI feedback (sidebar icon back to monochrome, full-width refurb list, popup readability), each with their own code investigation; the v0.8.15 / v0.9.1 interface fixes trace directly to it.
+- - **[@lujfsd](https://github.com/lujfsd)** — [PR #2](https://github.com/kenz1117/dsh-engram/pull/2): adapting to the new dsh `sessionPersistence` read-handle API (`load()` was removed upstream), per-candidate scope on capture (the extraction output now carries `scope`), the project palace following the active workspace (`GET /api/engram/workspaces` plus the panel workspace picker), and renaming the no-git store key from "first 12 chars of cwd" to a full cwd sha256 (fixing collisions between sibling directories) — with 17 new tests and two design documents.
+- **[@f0909172434](https://github.com/f0909172434)** — [PR #4](https://github.com/kenz1117/dsh-engram/pull/4): governance for ambiguous legacy database ownership — the eager rename now writes a JSON tombstone sidecar (`<old db>.migrated-to`, created exclusively with 0o600, recording `migratedTo` / `claimedByCwd` / `claimedAt`), and a later workspace hitting the same legacy name receives a warning naming the prior claim; a new `legacyMigration` config (`eager` migrates automatically by default / `conservative` leaves old databases untouched with a warning), with migration outcomes refined into `renamed` / `kept-both` / `deferred` / `already-migrated`. Ships with tests.
 
 ## License
 
 [MIT](LICENSE) © 2026 KenZ (kenz1117)
 
-### 旧ProjectsStore迁移策略
+### Legacy project database migration
 
-`legacyMigration: eager` (default)保留现有Automatic改名行为：只有旧Store存在时迁移，
-并written to私有 JSON Records `<旧Document名>.migrated-to`，包含 `migratedTo`、
-`claimedByCwd` 和 `claimedAt`（ISO 时间）。后续Workspace碰到相同的旧命名时，
-会收到指出先前归属的告警。Records证明的yesDocument迁移，**不证明每条Memory的归属**。
-相同 origin 的 worktree 仍共用新Store。
+`legacyMigration: eager` (default) keeps the automatic rename when only the old
+filename exists. A private JSON sidecar, `<old filename>.migrated-to`, records
+`migratedTo`, `claimedByCwd`, and `claimedAt` (ISO timestamp). A later workspace
+with the same truncated old filename receives a warning naming the prior claim.
+The record describes a file migration, **not proof of per-memory ownership**.
+Same-origin worktrees continue to share the same new database.
 
-若需保守升级，在升级／Open旧Data**之前**于插件 `cordis.yml` 配置中设置
-`legacyMigration: conservative`。旧Store保持原状，告警列出旧名和拟用的新名，
-SessionContinue使用Start的emptyProjectsStore。none论何种策略，新旧Store并存时都不移动或merge。
-此选项不能Undo已经发生的迁移。
+Set `legacyMigration: conservative` in the plugin's `cordis.yml` config **before
+upgrading/opening old data** to leave the old database untouched. Engram warns
+with the old and proposed filenames and opens a new, initially empty project
+store, so the session can continue. If old and new files coexist, neither is
+moved or merged, regardless of policy. This mode cannot undo an earlier migration.
 
- experts工处理前，Stop使用该目录的所有宿主，备份DataStore和 SQLite sidecar，
-通过 `engram_review` / `engram_export` 审核、Export相OffMemory。
-**新Store可能已有新Memory，不要直接用旧Store覆盖它**；应审核两边后 experts工重新归属。
-不AutomaticCategory、split、merge或DeletedData。
+Before manually resolving ownership, stop all hosts using the directory and back
+up databases and their SQLite sidecars. Review/export the relevant memories with
+`engram_review` / `engram_export`. The new store may already contain fresh data:
+**do not blindly move the old file over it**. Audit both stores and reassign data
+manually; no automatic classification, split, merge, or deletion is performed.
 
-Records包含本地Workspace路径，请作为私有元Data保管。Records损坏或不可读时迁移会报错；
-Restore旧Store备份后若旁边已有迁移Records，也需 experts工Confirm。改名与写Records不yes原子事务，
-亦不提供跨进程锁；请先StopOther宿主。写RecordsFailed会明确报出旧名和新名，
-此时DataStoreedited名，不Automaticrollback。若在两步之间崩溃，Try again前应检查DocumentStatus。
-本功能不会为历史迁移补造Records。
+The pointer includes a local workspace path; treat it as private metadata.
+Malformed/unreadable pointers stop migration rather than silently losing the
+claim history. Restoring an old file beside a pointer requires manual review.
+Rename and pointer creation are separate filesystem operations, not a transaction
+or cross-process lock. A pointer-write failure is reported with both filenames;
+the database has already moved and is not automatically rolled back. After a
+crash between the operations, inspect both paths before retrying. Existing
+migrations performed before this feature have no retroactive pointer.
